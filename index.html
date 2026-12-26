@@ -26,6 +26,70 @@
     "sameAs": "https://github.com/Gudibettumane/year-in-motion"
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is this Google Timeline video generator safe and private?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Year in Motion runs 100% client-side inside your browser. Your Timeline JSON file is never uploaded to any server, raw location data is wiped from memory right after parsing, and home/work locations are automatically masked. Only rounded destination coordinates are sent to OpenStreetMap to look up city names."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I export my Google Timeline JSON on Android?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open Settings → Location → Location services → Timeline → Export Timeline data and save Timeline.json to your Downloads folder. On some Samsung or Pixel phones, you can also go to Google Maps → profile picture → Your Timeline → ⋯ → Location & privacy settings → Export Timeline data."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I export location-history.json on iPhone (iOS)?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open Google Maps → tap your profile picture → Your Timeline → ⋯ → Location & privacy settings → Export Timeline data → Save to Files. This saves location-history.json, which you can drop directly into Year in Motion (or AirDrop to a laptop for faster rendering)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why can't I find Timeline in Google Takeout?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Google moved Timeline storage from the cloud onto your phone for privacy. Because of that change, Timeline data can no longer be exported from Google Takeout on the web — you must export it directly from Android or iPhone settings."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I hide a private trip or add a trip missing from my JSON?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. On the Name your trips screen, uncheck any trip to exclude it from your reel, heatmap, and totals. You can also click Add missing trip to enter destinations that weren't recorded in your export, or use Fill trips manually to build a reel without any JSON file."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which browser works best to export the 9:16 MP4 reel?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Chrome or Edge on desktop uses WebCodecs for fast, crisp 1080×1920 H.264 MP4 export ready for Instagram Reels and YouTube Shorts. Safari and Firefox also work using a built-in MediaRecorder fallback."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Year in Motion free and without watermarks?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. It is completely free, open-source under the MIT license, requires no login or sign-up, and adds zero watermarks to your exported video."
+        }
+      }
+    ]
+  }
+  </script>
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://gudibettumane.github.io/year-in-motion/" />
   <meta property="og:title" content="Year in Motion — Your Year on the Map in 60s" />
@@ -145,6 +209,45 @@
         <p class="guide-takeout-note">
           Can't find it on Google Takeout? Google moved Timeline onto your phone, so you must export it directly from your device (not the website).
         </p>
+      </section>
+
+      <section id="faq" class="faq-section" aria-labelledby="faq-heading">
+        <h2 id="faq-heading" class="faq-heading">Frequently Asked Questions</h2>
+
+        <details class="faq-item">
+          <summary>Is this Google Timeline video generator safe and private?</summary>
+          <p>Yes. Year in Motion runs 100% client-side inside your browser. Your Timeline JSON file is never uploaded to any server, raw location data is wiped from memory right after parsing, and home/work locations are automatically masked. Only rounded destination coordinates are sent to OpenStreetMap to look up city names.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How do I export my Google Timeline JSON on Android?</summary>
+          <p>Open <strong>Settings → Location → Location services → Timeline → Export Timeline data</strong> and save <code>Timeline.json</code> to your Downloads folder. On some Samsung or Pixel phones, you can also go to <strong>Google Maps → profile picture → Your Timeline → ⋯ → Location &amp; privacy settings → Export Timeline data</strong>.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How do I export <code>location-history.json</code> on iPhone (iOS)?</summary>
+          <p>Open <strong>Google Maps → tap your profile picture → Your Timeline → ⋯ → Location &amp; privacy settings → Export Timeline data → Save to Files</strong>. This saves <code>location-history.json</code>, which you can drop directly into Year in Motion (or AirDrop to a laptop for faster rendering).</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Why can't I find Timeline in Google Takeout?</summary>
+          <p>Google moved Timeline storage from the cloud onto your phone for privacy. Because of that change, Timeline data can no longer be exported from Google Takeout on the web — you must export it directly from Android or iPhone settings.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can I hide a private trip or add a trip missing from my JSON?</summary>
+          <p>Yes. On the <em>Name your trips</em> screen, uncheck any trip to exclude it from your reel, heatmap, and totals. You can also click <strong>+ Add missing trip</strong> to enter destinations that weren't recorded in your export, or use <strong>Fill trips manually</strong> to build a reel without any JSON file.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Which browser works best to export the 9:16 MP4 reel?</summary>
+          <p>Chrome or Edge on desktop uses WebCodecs for fast, crisp 1080×1920 H.264 MP4 export ready for Instagram Reels and YouTube Shorts. Safari and Firefox also work using a built-in MediaRecorder fallback.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Is Year in Motion free and without watermarks?</summary>
+          <p>Yes. It is completely free, open-source under the MIT license, requires no login or sign-up, and adds zero watermarks to your exported video.</p>
+        </details>
       </section>
 
       <p class="footnote">
