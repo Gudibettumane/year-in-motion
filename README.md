@@ -93,9 +93,12 @@ year-in-motion/
 
 ## Attribution
 
+- Built with **[Google Antigravity](https://antigravity.google/)** (model: **Gemini Helium**)
 - Satellite imagery © **Esri World Imagery**
 - Reverse geocoding © **OpenStreetMap** contributors (Nominatim)
 - MP4 muxing via **[mp4-muxer](https://github.com/Vanilagy/mp4-muxer)** (MIT)
+
+*Google, Google Antigravity, and Gemini are trademarks of Google LLC. This is an independent project and is not affiliated with or endorsed by Google.*
 
 ## License
 
