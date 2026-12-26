@@ -123,14 +123,25 @@ async function encodeWithWebCodecs({ renderer, canvas, ctx, cfg, fps, onProgress
 }
 
 async function encodeWithMediaRecorder({ renderer, canvas, ctx, fps, onProgress, signal }) {
-  const mime =
-    ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) =>
-      MediaRecorder.isTypeSupported(m)
-    ) || 'video/webm';
+  const candidates = [
+    { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+    { mime: 'video/mp4', ext: 'mp4' },
+    { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+    { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+    { mime: 'video/webm', ext: 'webm' },
+  ];
+  const picked =
+    candidates.find((c) => {
+      try {
+        return MediaRecorder.isTypeSupported(c.mime);
+      } catch (_) {
+        return false;
+      }
+    }) || { mime: 'video/webm', ext: 'webm' };
 
   const stream = canvas.captureStream(fps);
   const recorder = new MediaRecorder(stream, {
-    mimeType: mime,
+    mimeType: picked.mime,
     videoBitsPerSecond: 12_000_000,
   });
   const chunks = [];
@@ -139,7 +150,7 @@ async function encodeWithMediaRecorder({ renderer, canvas, ctx, fps, onProgress,
   };
 
   const done = new Promise((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
+    recorder.onstop = () => resolve(new Blob(chunks, { type: picked.mime }));
     recorder.onerror = (e) => reject(e.error || new Error('MediaRecorder error'));
   });
 
@@ -165,5 +176,10 @@ async function encodeWithMediaRecorder({ renderer, canvas, ctx, fps, onProgress,
 
   recorder.stop();
   const blob = await done;
-  return { blob, ext: 'webm', mime, engine: 'MediaRecorder WebM' };
+  return {
+    blob,
+    ext: picked.ext,
+    mime: picked.mime,
+    engine: picked.ext === 'mp4' ? 'MediaRecorder MP4' : 'MediaRecorder WebM',
+  };
 }
