@@ -17,7 +17,9 @@ export function haversineKm(a, b) {
   return 2 * EARTH_R_KM * Math.asin(Math.sqrt(Math.min(1, h)));
 }
 
-function parseLatLng(str) {
+function parseLatLng(val) {
+  if (!val) return null;
+  const str = typeof val === 'string' ? val : val?.latLng;
   if (!str || typeof str !== 'string') return null;
   const m = str.match(/-?\d+(?:\.\d+)?/g);
   if (!m || m.length < 2) return null;
@@ -84,9 +86,9 @@ function removeBacktrackGlitches(pts) {
   return cur;
 }
 
-function detectHomeCenter(data) {
-  // Prefer explicit HOME label from userLocationProfile
-  const freq = data?.userLocationProfile?.frequentPlaces;
+function detectHomeCenter(data, segs) {
+  // Prefer explicit HOME label from Android userLocationProfile
+  const freq = data && !Array.isArray(data) ? data?.userLocationProfile?.frequentPlaces : null;
   if (Array.isArray(freq)) {
     const home = freq.find((p) => p?.label === 'HOME');
     if (home?.placeLocation) {
@@ -98,13 +100,13 @@ function detectHomeCenter(data) {
       if (pt) return pt;
     }
   }
-  // Fallback: densest 0.2° visit cluster across semanticSegments
+  // Fallback (also used for iOS location-history.json): densest 0.2° visit cluster
   const buckets = new Map();
-  const segs = data?.semanticSegments || [];
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i];
-    if (s.visit?.topCandidate?.placeLocation?.latLng) {
-      const pt = parseLatLng(s.visit.topCandidate.placeLocation.latLng);
+    const pl = s?.visit?.topCandidate?.placeLocation;
+    if (pl) {
+      const pt = parseLatLng(pl);
       if (!pt) continue;
       const key = `${Math.round(pt[0] * 5)},${Math.round(pt[1] * 5)}`;
       let b = buckets.get(key);
@@ -150,7 +152,7 @@ function buildYearData(year, homePrivate, homePublic, segs) {
 
     if (s.activity && st.startsWith(year)) {
       const a = s.activity;
-      const dkm = (a.distanceMeters || 0) / 1000;
+      const dkm = (parseFloat(a.distanceMeters) || 0) / 1000;
       const typ = a.topCandidate?.type || 'UNKNOWN';
       // Filter obvious multi-thousand-km GPS corruption spikes
       if (dkm > 0 && dkm < 12000) {
@@ -159,7 +161,7 @@ function buildYearData(year, homePrivate, homePublic, segs) {
         dailyKm.set(dStr, (dailyKm.get(dStr) || 0) + dkm);
       }
       for (const k of ['start', 'end']) {
-        const pt = parseLatLng(a[k]?.latLng);
+        const pt = parseLatLng(a[k]);
         if (pt) {
           const dist = haversineKm(homePrivate, pt);
           if (dist > (dailyMaxD.get(dStr) || 0)) dailyMaxD.set(dStr, dist);
@@ -168,7 +170,7 @@ function buildYearData(year, homePrivate, homePublic, segs) {
     }
 
     if (s.visit && st.startsWith(year)) {
-      const pt = parseLatLng(s.visit.topCandidate?.placeLocation?.latLng);
+      const pt = parseLatLng(s.visit.topCandidate?.placeLocation);
       if (pt) {
         const dist = haversineKm(homePrivate, pt);
         if (dist > (dailyMaxD.get(dStr) || 0)) dailyMaxD.set(dStr, dist);
@@ -186,16 +188,25 @@ function buildYearData(year, homePrivate, homePublic, segs) {
     }
 
     if (s.timelinePath) {
+      const baseEpoch = parseIsoEpoch(st);
       for (let j = 0; j < s.timelinePath.length; j++) {
         const tp = s.timelinePath[j];
-        const ts = tp.time || '';
-        if (!ts.startsWith(year)) continue;
+        let epoch = parseIsoEpoch(tp.time);
+        let ts = tp.time || '';
+        // iOS location-history.json uses durationMinutesOffsetFromStartTime instead of tp.time
+        if (!Number.isFinite(epoch) && Number.isFinite(baseEpoch)) {
+          const offMin = parseFloat(tp.durationMinutesOffsetFromStartTime) || 0;
+          epoch = baseEpoch + offMin * 60000;
+          ts = new Date(epoch).toISOString();
+        }
+        if (!Number.isFinite(epoch)) continue;
+        const td = ts.slice(0, 10);
+        if (!td.startsWith(year)) continue;
         const pt = parseLatLng(tp.point);
         if (!pt) continue;
-        const td = ts.slice(0, 10);
         const dist = haversineKm(homePrivate, pt);
         if (dist > (dailyMaxD.get(td) || 0)) dailyMaxD.set(td, dist);
-        pathPts.push([parseIsoEpoch(ts), td, pt[0], pt[1]]);
+        pathPts.push([epoch, td, pt[0], pt[1]]);
       }
     }
   }
@@ -397,23 +408,29 @@ function buildYearData(year, homePrivate, homePublic, segs) {
  */
 export function parseTimelineFile(rawText) {
   let data = JSON.parse(rawText);
-  if (!data || !Array.isArray(data.semanticSegments)) {
+  // Support both Android (object with semanticSegments) and iOS (root array location-history.json)
+  let segs = null;
+  if (Array.isArray(data)) {
+    segs = data;
+  } else if (data && Array.isArray(data.semanticSegments)) {
+    segs = data.semanticSegments;
+  } else {
     data = null;
     throw new Error(
-      'This file does not look like a Google on-device Timeline export (missing "semanticSegments").'
+      'This file does not look like a Google on-device Timeline export (Android Timeline.json or iPhone location-history.json).'
     );
   }
 
-  const homePrivate = detectHomeCenter(data);
+  const homePrivate = detectHomeCenter(data, segs);
   if (!homePrivate) {
     data = null;
+    segs = null;
     throw new Error('Could not find location coordinates in this Timeline file.');
   }
   const homePublic = publicCityAnchor(homePrivate);
 
   // Bucket segments by year string in one pass
   const byYear = new Map();
-  const segs = data.semanticSegments;
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i];
     const st = s.startTime || '';
@@ -446,8 +463,11 @@ export function parseTimelineFile(rawText) {
 
   // Explicitly wipe references to raw data for immediate garbage collection
   byYear.clear();
-  data.semanticSegments = null;
-  data.rawSignals = null;
+  if (data && !Array.isArray(data)) {
+    data.semanticSegments = null;
+    data.rawSignals = null;
+  }
+  segs = null;
   data = null;
 
   if (years.length === 0) {
