@@ -56,7 +56,45 @@ export const THEMES = {
     cardFill: 'rgba(7, 15, 14, 0.70)',
     dimTint: '6, 14, 13',
   },
+  multicolor: {
+    id: 'multicolor',
+    name: 'Multi-Color',
+    accent: '#FF6B2B',
+    palette: [
+      '#FF6B2B', // Sunset Orange
+      '#38BDF8', // Sky Cyan
+      '#FACC15', // Solar Gold
+      '#34D399', // Mint Emerald
+      '#F472B6', // Coral Rose
+      '#A78BFA', // Soft Violet
+      '#FB7185', // Warm Crimson
+      '#2DD4BF', // Teal Aqua
+      '#FB923C', // Amber Tangerine
+      '#60A5FA', // Cobalt Blue
+    ],
+    glow: 'rgba(255, 118, 28, 0.85)',
+    heat: 'rgba(255, 130, 30, 0.42)',
+    haloCore: 'rgba(255, 255, 255, 0.92)',
+    haloMid: 'rgba(255, 107, 43, 0.42)',
+    haloOuter: 'rgba(255, 107, 43, 0)',
+    badgeFill: 'rgba(56, 189, 248, 0.15)',
+    badgeStroke: 'rgba(56, 189, 248, 0.58)',
+    badgeText: 'rgba(224, 247, 255, 0.96)',
+    coreLine: 'rgba(255, 255, 255, 0.88)',
+    mapFilter: 'brightness(0.72) contrast(1.16) saturate(0.70)',
+    cardFill: 'rgba(10, 13, 18, 0.72)',
+    dimTint: '8, 11, 16',
+  },
 };
+
+function hexToRgba(hex, alpha) {
+  const clean = hex.replace('#', '');
+  const n = parseInt(clean, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 const FONT_DISPLAY = '"Bahnschrift", "DIN Alternate", "Segoe UI", "Inter", system-ui, sans-serif';
 const FONT_UI = '"Segoe UI", "Inter", system-ui, -apple-system, sans-serif';
@@ -221,8 +259,10 @@ export class ReelRenderer {
       const fitCam = computeFitCam(m.pts, 145, 350, 535, 3.0, 10.65);
       const destMerc = latLonToMerc(t.destLat, t.destLon, BASE_Z);
       const destCam = [destMerc[0], destMerc[1], Math.min(11.1, fitCam[2] + 0.75)];
+      const tripColor = this.theme.palette ? this.theme.palette[i % this.theme.palette.length] : this.theme.accent;
       const item = {
         ...t,
+        color: tripColor,
         measured: m,
         fitCam,
         destMerc,
@@ -263,7 +303,7 @@ export class ReelRenderer {
       const nm = (t.city || '').trim();
       if (!nm) continue;
       if (ov.some((o) => o.name.toLowerCase() === nm.toLowerCase())) continue;
-      ov.push({ name: nm, merc: t.destMerc, isPrimary: t.isHero, score: t.segKm * (t.isHero ? 1.5 : 1) });
+      ov.push({ name: nm, merc: t.destMerc, isPrimary: t.isHero, color: t.color, score: t.segKm * (t.isHero ? 1.5 : 1) });
     }
     const homeArr = ov.filter((o) => o.score === 1e9);
     const destArr = ov.filter((o) => o.score !== 1e9).sort((a, b) => b.score - a.score).slice(0, 4);
@@ -351,7 +391,7 @@ export class ReelRenderer {
     return [this.fullCam[0], this.fullCam[1], this.fullCam[2] + 0.08 + 0.12 * smoothstep(u)];
   }
 
-  _drawCompletedTrails(ctx, tracksPts, camBx, camBy, camZ, alpha = 0.62, width = 3.0) {
+  _drawCompletedTrails(ctx, tracksPts, camBx, camBy, camZ, alpha = 0.62, width = 3.0, colors = null) {
     if (!tracksPts.length) return;
     ctx.save();
     ctx.lineCap = 'round';
@@ -362,17 +402,26 @@ export class ReelRenderer {
     for (const pts of tracksPts) {
       if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
     }
-    // Crisp translucent white core
-    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+    // Crisp translucent white (or per-trip color in multi-color mode) core
     ctx.lineWidth = width;
-    for (const pts of tracksPts) {
-      if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
+    if (colors && this.theme.palette) {
+      for (let i = 0; i < tracksPts.length; i++) {
+        ctx.strokeStyle = hexToRgba(colors[i] || '#FFFFFF', Math.min(0.95, alpha * 1.15));
+        if (tracePolyline(ctx, tracksPts[i], camBx, camBy, camZ)) ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+      for (const pts of tracksPts) {
+        if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
-  _drawActiveTrail(ctx, pts, camBx, camBy, camZ, glowStrength = 1) {
+  _drawActiveTrail(ctx, pts, camBx, camBy, camZ, glowStrength = 1, customColor = null) {
     if (pts.length < 2) return;
+    const strokeAccent = customColor || this.theme.accent;
+    const glowColor = customColor ? hexToRgba(customColor, 0.88) : this.theme.glow;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -383,15 +432,15 @@ export class ReelRenderer {
     if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
 
     // Soft outer themed glow
-    ctx.shadowColor = this.theme.glow;
+    ctx.shadowColor = glowColor;
     ctx.shadowBlur = 22 * glowStrength;
-    ctx.strokeStyle = this.theme.accent;
+    ctx.strokeStyle = strokeAccent;
     ctx.lineWidth = 6.2;
     if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
 
     // Crisp luminous inner filament
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = this.theme.coreLine;
+    ctx.strokeStyle = customColor ? 'rgba(255, 255, 255, 0.86)' : this.theme.coreLine;
     ctx.lineWidth = 2.2;
     if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
 
@@ -409,16 +458,30 @@ export class ReelRenderer {
     hc.lineJoin = 'round';
     hc.filter = 'blur(6px)';
     const bpp = Math.pow(2, BASE_Z - camZ);
-    hc.strokeStyle = this.theme.heat;
     hc.lineWidth = 5.5;
-    for (const m of this.allMeasuredTracks) {
-      if (m.pts.length < 2) continue;
-      hc.beginPath();
-      hc.moveTo(((m.pts[0][0] - camBx) / bpp + REEL_W / 2) / 4, ((m.pts[0][1] - camBy) / bpp + REEL_H / 2) / 4);
-      for (let i = 1; i < m.pts.length; i++) {
-        hc.lineTo(((m.pts[i][0] - camBx) / bpp + REEL_W / 2) / 4, ((m.pts[i][1] - camBy) / bpp + REEL_H / 2) / 4);
+    if (this.theme.palette) {
+      for (let ti = 0; ti < this.trips.length; ti++) {
+        const m = this.trips[ti].measured;
+        if (m.pts.length < 2) continue;
+        hc.strokeStyle = hexToRgba(this.trips[ti].color, 0.44);
+        hc.beginPath();
+        hc.moveTo(((m.pts[0][0] - camBx) / bpp + REEL_W / 2) / 4, ((m.pts[0][1] - camBy) / bpp + REEL_H / 2) / 4);
+        for (let i = 1; i < m.pts.length; i++) {
+          hc.lineTo(((m.pts[i][0] - camBx) / bpp + REEL_W / 2) / 4, ((m.pts[i][1] - camBy) / bpp + REEL_H / 2) / 4);
+        }
+        hc.stroke();
       }
-      hc.stroke();
+    } else {
+      hc.strokeStyle = this.theme.heat;
+      for (const m of this.allMeasuredTracks) {
+        if (m.pts.length < 2) continue;
+        hc.beginPath();
+        hc.moveTo(((m.pts[0][0] - camBx) / bpp + REEL_W / 2) / 4, ((m.pts[0][1] - camBy) / bpp + REEL_H / 2) / 4);
+        for (let i = 1; i < m.pts.length; i++) {
+          hc.lineTo(((m.pts[i][0] - camBx) / bpp + REEL_W / 2) / 4, ((m.pts[i][1] - camBy) / bpp + REEL_H / 2) / 4);
+        }
+        hc.stroke();
+      }
     }
     hc.restore();
 
@@ -430,21 +493,22 @@ export class ReelRenderer {
     ctx.restore();
   }
 
-  _drawHeadDot(ctx, sx, sy, pulse = 0, scale = 1, alpha = 1) {
+  _drawHeadDot(ctx, sx, sy, pulse = 0, scale = 1, alpha = 1, customColor = null) {
     if (alpha <= 0.01 || sx < -60 || sx > REEL_W + 60 || sy < -60 || sy > REEL_H + 60) return;
+    const dotAccent = customColor || this.theme.accent;
     ctx.save();
     ctx.globalAlpha = alpha;
     const rad = (34 + 8 * Math.sin(pulse)) * scale;
     const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad);
-    g.addColorStop(0, this.theme.haloCore);
-    g.addColorStop(0.4, this.theme.haloMid);
-    g.addColorStop(1, this.theme.haloOuter);
+    g.addColorStop(0, customColor ? 'rgba(255, 255, 255, 0.92)' : this.theme.haloCore);
+    g.addColorStop(0.4, customColor ? hexToRgba(customColor, 0.45) : this.theme.haloMid);
+    g.addColorStop(1, customColor ? hexToRgba(customColor, 0) : this.theme.haloOuter);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(sx, sy, rad, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = this.theme.accent;
+    ctx.fillStyle = dotAccent;
     ctx.beginPath();
     ctx.arc(sx, sy, 10.5 * scale, 0, Math.PI * 2);
     ctx.fill();
@@ -459,8 +523,9 @@ export class ReelRenderer {
     ctx.restore();
   }
 
-  _drawPinAndLabel(ctx, sx, sy, label, alpha = 1, rippleT = null, isPrimary = true, offX = 0, offY = -36, align = 'center') {
+  _drawPinAndLabel(ctx, sx, sy, label, alpha = 1, rippleT = null, isPrimary = true, offX = 0, offY = -36, align = 'center', customColor = null) {
     if (alpha <= 0.01) return;
+    const pinAccent = customColor || this.theme.accent;
     ctx.save();
     ctx.globalAlpha = alpha;
 
@@ -468,7 +533,7 @@ export class ReelRenderer {
       const rr = 10 + 52 * easeOutCubic(rippleT);
       ctx.save();
       ctx.globalAlpha = alpha * Math.pow(1 - rippleT, 1.6) * 0.85;
-      ctx.strokeStyle = isPrimary ? this.theme.accent : '#FFFFFF';
+      ctx.strokeStyle = isPrimary ? pinAccent : '#FFFFFF';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(sx, sy, rr, 0, Math.PI * 2);
@@ -482,7 +547,7 @@ export class ReelRenderer {
     ctx.arc(sx, sy, r + 3, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = isPrimary ? this.theme.accent : '#FFFFFF';
+    ctx.fillStyle = isPrimary ? pinAccent : '#FFFFFF';
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.fill();
@@ -530,7 +595,7 @@ export class ReelRenderer {
     ctx.restore();
   }
 
-  _drawTripHud(ctx, tripNum, total, dateLabel, alpha) {
+  _drawTripHud(ctx, tripNum, total, dateLabel, alpha, customColor = null) {
     if (alpha <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -542,7 +607,7 @@ export class ReelRenderer {
     ctx.strokeStyle = 'rgba(255,255,255,0.26)';
     ctx.stroke();
 
-    ctx.fillStyle = this.theme.accent;
+    ctx.fillStyle = customColor || this.theme.accent;
     ctx.beginPath();
     ctx.arc(x + 30, y + 32, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -668,24 +733,27 @@ export class ReelRenderer {
       }
 
       if (activeIdx > 0) {
-        const compPts = this.trips.slice(0, activeIdx).map((t) => t.measured.pts);
-        this._drawCompletedTrails(ctx, compPts, camBx, camBy, camZ, 0.58, 2.8);
+        const compTrips = this.trips.slice(0, activeIdx);
+        const compPts = compTrips.map((t) => t.measured.pts);
+        const compColors = this.theme.palette ? compTrips.map((t) => t.color) : null;
+        this._drawCompletedTrails(ctx, compPts, camBx, camBy, camZ, 0.58, 2.8, compColors);
       }
 
       const tr = this.trips[activeIdx];
       const u = clamp01((tSec - tr.t0) / (tr.t1 - tr.t0));
       const drawU = smoothstep((u - 0.06) / 0.82);
       const { sub, head } = sliceTrack(tr.measured, drawU * tr.measured.total);
+      const tc = this.theme.palette ? tr.color : null;
 
       const bp = toScreen(this.homeMerc, camBx, camBy, camZ);
       this._drawPinAndLabel(ctx, bp[0], bp[1], this.data.homeCity, 0.88, null, false, 14, 30, 'left');
 
       const glowFade = 1 - smoothstep((u - 0.88) / 0.12) * 0.45;
-      this._drawActiveTrail(ctx, sub, camBx, camBy, camZ, glowFade);
+      this._drawActiveTrail(ctx, sub, camBx, camBy, camZ, glowFade, tc);
 
       if (drawU < 0.995) {
         const hp = toScreen(head, camBx, camBy, camZ);
-        this._drawHeadDot(ctx, hp[0], hp[1], tSec * 8, 1.0, 1.0);
+        this._drawHeadDot(ctx, hp[0], hp[1], tSec * 8, 1.0, 1.0, tc);
       }
 
       const pinIn = smoothstep((u - 0.24) / 0.16);
@@ -694,7 +762,7 @@ export class ReelRenderer {
       const ripple = u >= 0.28 ? clamp01((u - 0.28) / 0.36) : null;
       const offX = dp[0] < 320 ? 18 : dp[0] > REEL_W - 280 ? -18 : 0;
       const align = dp[0] < 320 ? 'left' : dp[0] > REEL_W - 280 ? 'right' : 'center';
-      this._drawPinAndLabel(ctx, dp[0], dp[1], tr.city, pinIn * pinOut, ripple, true, offX, -36, align);
+      this._drawPinAndLabel(ctx, dp[0], dp[1], tr.city, pinIn * pinOut, ripple, true, offX, -36, align, tc);
 
       // Secondary stops
       tr.secMerc.forEach((sec, si) => {
@@ -706,7 +774,7 @@ export class ReelRenderer {
       });
 
       const ha = smoothstep(u / 0.10) * (1 - smoothstep((u - 0.93) / 0.07));
-      this._drawTripHud(ctx, tr.id, this.trips.length, tr.dateLabel, ha);
+      this._drawTripHud(ctx, tr.id, this.trips.length, tr.dateLabel, ha, tc);
 
       const curKm = lerp(tr.kmBefore, tr.kmAfter, drawU) * this.kmScale;
       const yrFrac = (tSec - this.introEnd) / Math.max(0.1, this.tripsEnd - this.introEnd);
@@ -718,8 +786,18 @@ export class ReelRenderer {
     if (tSec < this.heatmapEnd) {
       const u = (tSec - this.tripsEnd) / (this.heatmapEnd - this.tripsEnd);
       const hIn = smoothstep((u - 0.12) / 0.30);
+      const allColors = this.theme.palette ? this.trips.map((t) => t.color) : null;
       this._drawHeatmap(ctx, camBx, camBy, camZ, hIn * 0.95);
-      this._drawCompletedTrails(ctx, this.allMeasuredTracks.map((m) => m.pts), camBx, camBy, camZ, 0.68, 2.8);
+      this._drawCompletedTrails(
+        ctx,
+        this.theme.palette ? this.trips.map((t) => t.measured.pts) : this.allMeasuredTracks.map((m) => m.pts),
+        camBx,
+        camBy,
+        camZ,
+        0.68,
+        2.8,
+        allColors
+      );
 
       // Subtle glowing firefly sparks sweeping along corridors
       const pulseU = (tSec * 0.30) % 1;
@@ -727,14 +805,14 @@ export class ReelRenderer {
         const pu = (pulseU + i * 0.13) % 1;
         const { head } = sliceTrack(this.trips[i].measured, pu * this.trips[i].measured.total);
         const pp = toScreen(head, camBx, camBy, camZ);
-        this._drawHeadDot(ctx, pp[0], pp[1], tSec * 5 + i, 0.48, 0.72);
+        this._drawHeadDot(ctx, pp[0], pp[1], tSec * 5 + i, 0.48, 0.72, this.theme.palette ? this.trips[i].color : null);
       }
 
       const pinA = smoothstep((u - 0.18) / 0.22);
       for (const ov of this.overviewPins) {
         const pp = toScreen(ov.merc, camBx, camBy, camZ);
         const offY = ov.isPrimary ? -36 : 36;
-        this._drawPinAndLabel(ctx, pp[0], pp[1], ov.name, pinA, u >= 0.22 ? (u - 0.22) / 0.35 : null, ov.isPrimary, 0, offY, 'center');
+        this._drawPinAndLabel(ctx, pp[0], pp[1], ov.name, pinA, u >= 0.22 ? (u - 0.22) / 0.35 : null, ov.isPrimary, 0, offY, 'center', this.theme.palette ? ov.color : null);
       }
 
       // Header
@@ -768,7 +846,16 @@ export class ReelRenderer {
     const u = (tSec - this.heatmapEnd) / Math.max(0.1, this.totalDuration - this.heatmapEnd);
     const dim = smoothstep(u / 0.20);
     this._drawHeatmap(ctx, camBx, camBy, camZ, 0.72 * (1 - 0.35 * dim));
-    this._drawCompletedTrails(ctx, this.allMeasuredTracks.map((m) => m.pts), camBx, camBy, camZ, 0.52 * (1 - 0.30 * dim), 2.4);
+    this._drawCompletedTrails(
+      ctx,
+      this.theme.palette ? this.trips.map((t) => t.measured.pts) : this.allMeasuredTracks.map((m) => m.pts),
+      camBx,
+      camBy,
+      camZ,
+      0.52 * (1 - 0.30 * dim),
+      2.4,
+      this.theme.palette ? this.trips.map((t) => t.color) : null
+    );
 
     ctx.fillStyle = `rgba(${this.theme.dimTint}, ${(0.42 * dim).toFixed(3)})`;
     ctx.fillRect(0, 0, REEL_W, REEL_H);
