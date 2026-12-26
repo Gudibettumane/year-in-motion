@@ -81,41 +81,47 @@ async function encodeWithWebCodecs({ renderer, canvas, ctx, cfg, fps, onProgress
   encoder.configure(cfg);
 
   const tStart = performance.now();
-  for (let i = 0; i < totalFrames; i++) {
-    if (signal?.aborted) {
-      encoder.close();
-      throw new DOMException('Cancelled', 'AbortError');
+  try {
+    for (let i = 0; i < totalFrames; i++) {
+      if (signal?.aborted) {
+        throw new DOMException('Cancelled', 'AbortError');
+      }
+      if (encoderErr) throw encoderErr;
+
+      const tSec = i / fps;
+      renderer.renderFrame(ctx, tSec);
+
+      const frame = new VideoFrame(canvas, {
+        timestamp: i * frameDurationUs,
+        duration: frameDurationUs,
+      });
+      const isKey = i % (fps * 2) === 0;
+      encoder.encode(frame, { keyFrame: isKey });
+      frame.close();
+
+      // Prevent encoder queue from growing unboundedly (keeps memory super low!)
+      while (encoder.encodeQueueSize > 8) {
+        if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+        if (encoderErr) throw encoderErr;
+        await new Promise((r) => setTimeout(r, 8));
+      }
+
+      if (i % 10 === 0 || i === totalFrames - 1) {
+        const elapsed = (performance.now() - tStart) / 1000;
+        const rate = (i + 1) / Math.max(0.05, elapsed);
+        const eta = (totalFrames - i - 1) / Math.max(0.05, rate);
+        onProgress?.((i + 1) / totalFrames, i + 1, totalFrames, eta);
+        // Yield to browser UI thread so preview stays smooth & Cancel works instantly
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
-    if (encoderErr) throw encoderErr;
 
-    const tSec = i / fps;
-    renderer.renderFrame(ctx, tSec);
-
-    const frame = new VideoFrame(canvas, {
-      timestamp: i * frameDurationUs,
-      duration: frameDurationUs,
-    });
-    const isKey = i % (fps * 2) === 0;
-    encoder.encode(frame, { keyFrame: isKey });
-    frame.close();
-
-    // Prevent encoder queue from growing unboundedly (keeps memory super low!)
-    while (encoder.encodeQueueSize > 8) {
-      await new Promise((r) => setTimeout(r, 8));
-    }
-
-    if (i % 10 === 0 || i === totalFrames - 1) {
-      const elapsed = (performance.now() - tStart) / 1000;
-      const rate = (i + 1) / Math.max(0.05, elapsed);
-      const eta = (totalFrames - i - 1) / Math.max(0.05, rate);
-      onProgress?.((i + 1) / totalFrames, i + 1, totalFrames, eta);
-      // Yield to browser UI thread so preview stays smooth & Cancel works instantly
-      await new Promise((r) => setTimeout(r, 0));
+    await encoder.flush();
+  } finally {
+    if (encoder.state !== 'closed') {
+      try { encoder.close(); } catch (_) {}
     }
   }
-
-  await encoder.flush();
-  encoder.close();
   muxer.finalize();
 
   const blob = new Blob([target.buffer], { type: 'video/mp4' });

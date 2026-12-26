@@ -796,14 +796,15 @@ export class ReelRenderer {
 
       const countU = easeOutCubic(clamp01((u - 0.08) / 0.32));
       const dispKm = Math.round(this.data.outstationKm * countU).toLocaleString('en-US');
-      ctx.font = `700 162px ${FONT_DISPLAY}`;
+      const heroSize = dispKm.length >= 7 ? 128 : dispKm.length >= 6 ? 144 : 162;
+      ctx.font = `700 ${heroSize}px ${FONT_DISPLAY}`;
       const numW = ctx.measureText(dispKm).width;
       ctx.font = `600 42px ${FONT_DISPLAY}`;
       const unitW = ctx.measureText(' KM').width;
       const sx = REEL_W / 2 - (numW + unitW) / 2;
 
       ctx.textAlign = 'left';
-      ctx.font = `700 162px ${FONT_DISPLAY}`;
+      ctx.font = `700 ${heroSize}px ${FONT_DISPLAY}`;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(dispKm, sx, cy + 250);
       ctx.font = `600 42px ${FONT_DISPLAY}`;
@@ -837,7 +838,11 @@ export class ReelRenderer {
         drawTrackedText(ctx, lbl, xs[i], cy + 558, 3, 'center');
       });
 
-      const bw = 540, bh = 62;
+      const badgeLabel = `FULL YEAR TOTAL  ·  ${this.data.fullYearKm.toLocaleString('en-US')} KM`;
+      ctx.font = `700 22px ${FONT_UI}`;
+      const badgeTextW = Array.from(badgeLabel).reduce((s, c) => s + ctx.measureText(c).width, 0) + 3 * Math.max(0, badgeLabel.length - 1);
+      const bw = Math.min(cw - 88, Math.max(540, badgeTextW + 76));
+      const bh = 62;
       const bx = REEL_W / 2 - bw / 2;
       const by = cy + 628;
       roundRectPath(ctx, bx, by, bw, bh, 31);
@@ -847,9 +852,8 @@ export class ReelRenderer {
       ctx.strokeStyle = this.theme.badgeStroke;
       ctx.stroke();
 
-      ctx.font = `700 22px ${FONT_UI}`;
       ctx.fillStyle = this.theme.badgeText;
-      drawTrackedText(ctx, `FULL YEAR TOTAL  ·  ${this.data.fullYearKm.toLocaleString('en-US')} KM`, REEL_W / 2, by + bh / 2 + 1, 3, 'center');
+      drawTrackedText(ctx, badgeLabel, REEL_W / 2, by + bh / 2 + 1, 3, 'center');
 
       ctx.font = `600 23px ${FONT_DISPLAY}`;
       ctx.fillStyle = 'rgba(255,255,255,0.65)';

@@ -83,10 +83,17 @@ function renderYearCards() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'year-card' + (idx === selectedYearIdx ? ' selected' : '');
-    btn.innerHTML = `
-      <div class="yc-year">${yd.year}</div>
-      <div class="yc-meta">${yd.outstationTrips} trip${yd.outstationTrips === 1 ? '' : 's'} · ${yd.outstationKm.toLocaleString('en-US')} km<br/>${yd.outstationDays} travel day${yd.outstationDays === 1 ? '' : 's'}</div>
-    `;
+    const yrDiv = document.createElement('div');
+    yrDiv.className = 'yc-year';
+    yrDiv.textContent = yd.year;
+    const metaDiv = document.createElement('div');
+    metaDiv.className = 'yc-meta';
+    metaDiv.append(
+      document.createTextNode(`${yd.outstationTrips} trip${yd.outstationTrips === 1 ? '' : 's'} · ${yd.outstationKm.toLocaleString('en-US')} km`),
+      document.createElement('br'),
+      document.createTextNode(`${yd.outstationDays} travel day${yd.outstationDays === 1 ? '' : 's'}`)
+    );
+    btn.append(yrDiv, metaDiv);
     btn.addEventListener('click', () => {
       selectedYearIdx = idx;
       for (const el of grid.children) el.classList.remove('selected');
@@ -189,9 +196,12 @@ function populateTripsEditor(yd) {
 
     const input = document.createElement('input');
     input.type = 'text';
+    input.id = `trip-name-${i + 1}`;
+    input.name = `trip-name-${i + 1}`;
     input.maxLength = 30;
     input.className = 'text-input' + (!tr.city ? ' unmapped' : '');
     input.placeholder = tr.cityContext ? `e.g. near ${tr.cityContext}` : 'Enter city or trip name (optional)';
+    input.setAttribute('aria-label', `Trip ${i + 1} name`);
     input.value = tr.city || '';
     if (tr.cityContext) input.title = `Region: ${tr.cityContext}`;
     input.addEventListener('input', () => {
@@ -216,12 +226,15 @@ function populateTripsEditor(yd) {
       lbl.className = 'sec-stops-lbl';
       lbl.textContent = 'Also stopped at:';
       secWrap.appendChild(lbl);
-      tr.secondaryStops.forEach((s) => {
+      tr.secondaryStops.forEach((s, siIdx) => {
         const si = document.createElement('input');
         si.type = 'text';
+        si.id = `trip-${i + 1}-stop-${siIdx + 1}`;
+        si.name = `trip-${i + 1}-stop-${siIdx + 1}`;
         si.maxLength = 24;
         si.className = 'sec-input';
         si.placeholder = 'Stop name';
+        si.setAttribute('aria-label', `Trip ${i + 1} secondary stop ${siIdx + 1}`);
         si.value = s.name || '';
         si.addEventListener('input', () => {
           s.name = si.value.trim();
@@ -239,6 +252,7 @@ function populateTripsEditor(yd) {
   } else {
     $('trips-sub').textContent = 'Auto-filled from OpenStreetMap. Rename anything or leave as-is before rendering.';
   }
+  $('btn-back-year').textContent = yd._isDemo || yd._isManual ? 'Back' : 'Back to years';
 }
 
 async function openTripsEditor() {
@@ -348,6 +362,7 @@ async function startGeneration() {
       onProgress: (frac, cur, tot, eta) => {
         const pct = Math.round(30 + frac * 70);
         $('progress-fill').style.width = `${pct}%`;
+        $('progress-track')?.setAttribute('aria-valuenow', String(pct));
         $('progress-pct').textContent = `${pct}%`;
         $('progress-eta').textContent = fmtEta(eta);
         $('render-phase').textContent = `Rendering frame ${cur.toLocaleString()} / ${tot.toLocaleString()}…`;
@@ -437,31 +452,44 @@ function setManualStatus(msg, isError = false) {
   el.classList.toggle('error', isError);
 }
 
+let manualRowSeq = 0;
 function addManualRow(place = '', start = '', end = '') {
+  manualRowSeq++;
+  const seq = manualRowSeq;
   const list = $('manual-trip-list');
   const row = document.createElement('div');
   row.className = 'manual-row';
 
   const inpPlace = document.createElement('input');
   inpPlace.type = 'text';
+  inpPlace.id = `manual-place-${seq}`;
+  inpPlace.name = `manual-place-${seq}`;
   inpPlace.className = 'text-input manual-place';
   inpPlace.placeholder = 'Destination city (e.g. Goa, India)';
+  inpPlace.setAttribute('aria-label', 'Destination city');
   inpPlace.value = place;
 
   const inpStart = document.createElement('input');
   inpStart.type = 'date';
+  inpStart.id = `manual-start-${seq}`;
+  inpStart.name = `manual-start-${seq}`;
   inpStart.className = 'text-input manual-start';
+  inpStart.setAttribute('aria-label', 'Trip start date');
   inpStart.value = start;
 
   const inpEnd = document.createElement('input');
   inpEnd.type = 'date';
+  inpEnd.id = `manual-end-${seq}`;
+  inpEnd.name = `manual-end-${seq}`;
   inpEnd.className = 'text-input manual-end';
+  inpEnd.setAttribute('aria-label', 'Trip end date');
   inpEnd.value = end;
 
   const del = document.createElement('button');
   del.type = 'button';
   del.className = 'btn-icon-del';
   del.title = 'Remove trip';
+  del.setAttribute('aria-label', 'Remove trip');
   del.textContent = '×';
   del.addEventListener('click', () => {
     if (list.children.length > 1) row.remove();
@@ -482,9 +510,9 @@ function openManualBuilder() {
   showView('manual');
 }
 
-async function forwardGeocode(query) {
+async function forwardGeocode(query, signal) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=en&addressdetails=1&q=${encodeURIComponent(query)}`;
-  const r = await fetch(url);
+  const r = await fetch(url, { signal });
   if (!r.ok) return null;
   const arr = await r.json();
   if (!Array.isArray(arr) || !arr[0]) return null;
@@ -544,23 +572,28 @@ async function buildManualYear() {
 
   const btn = $('btn-manual-next');
   btn.disabled = true;
+  activeAbort = new AbortController();
+  const { signal } = activeAbort;
   try {
     setManualStatus(`Finding ${homeQuery}…`);
-    const homeGeo = await forwardGeocode(homeQuery);
+    const homeGeo = await forwardGeocode(homeQuery, signal);
     if (!homeGeo) {
       setManualStatus(`Could not find "${homeQuery}". Try adding the country (e.g. "Bengaluru, India").`, true);
       btn.disabled = false;
+      activeAbort = null;
       return;
     }
 
     const trips = [];
     for (let i = 0; i < rows.length; i++) {
       await new Promise((r) => setTimeout(r, 1050));
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
       setManualStatus(`Finding ${rows[i].place} (${i + 1}/${rows.length})…`);
-      const geo = await forwardGeocode(rows[i].place);
+      const geo = await forwardGeocode(rows[i].place, signal);
       if (!geo) {
         setManualStatus(`Could not find "${rows[i].place}". Try adding the state or country.`, true);
         btn.disabled = false;
+        activeAbort = null;
         return;
       }
       const startDate = rows[i].start || `${year}-${String(Math.min(12, i * 2 + 2)).padStart(2, '0')}-10`;
@@ -614,17 +647,29 @@ async function buildManualYear() {
     selectedYearIdx = 0;
     setManualStatus('');
     btn.disabled = false;
+    activeAbort = null;
     openTripsEditor();
   } catch (err) {
+    activeAbort = null;
+    btn.disabled = false;
+    if (err?.name === 'AbortError') {
+      setManualStatus('');
+      return;
+    }
     console.error(err);
     setManualStatus(`Lookup failed: ${err?.message || err}`, true);
-    btn.disabled = false;
   }
 }
 
 $('btn-demo').addEventListener('click', loadDemoData);
 $('btn-manual').addEventListener('click', openManualBuilder);
-$('btn-manual-back').addEventListener('click', () => showView('upload'));
+$('btn-manual-back').addEventListener('click', () => {
+  if (activeAbort) {
+    activeAbort.abort();
+    activeAbort = null;
+  }
+  showView('upload');
+});
 $('btn-add-manual-trip').addEventListener('click', () => addManualRow());
 $('btn-manual-next').addEventListener('click', buildManualYear);
 
@@ -632,7 +677,11 @@ $('btn-manual-next').addEventListener('click', buildManualYear);
 document.querySelectorAll('.theme-chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     selectedTheme = chip.dataset.theme || 'classic';
-    document.querySelectorAll('.theme-chip').forEach((c) => c.classList.toggle('selected', c === chip));
+    document.querySelectorAll('.theme-chip').forEach((c) => {
+      const sel = c === chip;
+      c.classList.toggle('selected', sel);
+      c.setAttribute('aria-checked', sel ? 'true' : 'false');
+    });
   });
 });
 

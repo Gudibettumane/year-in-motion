@@ -55,8 +55,14 @@ export class TileManager {
     if (this.cache.has(key)) return this.cache.get(key);
     const url = ESRI_URL.replace('{z}', z).replace('{y}', y).replace('{x}', x);
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      // Combine caller cancel signal with a 12s per-tile timeout so hung requests never stall forever
+      const reqCtrl = new AbortController();
+      const timer = setTimeout(() => reqCtrl.abort(), 12000);
+      const onOuterAbort = () => reqCtrl.abort();
+      signal?.addEventListener('abort', onOuterAbort, { once: true });
       try {
-        const r = await fetch(url, { mode: 'cors', signal });
+        const r = await fetch(url, { mode: 'cors', signal: reqCtrl.signal });
         if (r.ok) {
           const blob = await r.blob();
           const bmp = await createImageBitmap(blob);
@@ -64,7 +70,10 @@ export class TileManager {
           return bmp;
         }
       } catch (e) {
-        if (e.name === 'AbortError') throw e;
+        if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onOuterAbort);
       }
       await new Promise((res) => setTimeout(res, 250 * (attempt + 1)));
     }
@@ -126,20 +135,37 @@ export class TileManager {
     const zMid = Math.max(zWide + 1, Math.min(10, Math.round(fullZoom + 0.6)));
     const zDetail = Math.min(11, zMid + 1);
 
-    // Build tile sets with generous margin around viewport
-    const latPadWide = Math.max(4, (latMax - latMin) * 1.9);
-    const lonPadWide = Math.max(4, (lonMax - lonMin) * 1.9);
-    const latPadMid = Math.max(1.1, (latMax - latMin) * 0.42);
-    const lonPadMid = Math.max(1.1, (lonMax - lonMin) * 0.42);
+    // Compute exact 9:16 Mercator viewport at introStartCam so the intro NEVER shows black edges!
+    const introZ = Math.max(2.1, fullZoom - 2.3);
+    const introBpp = Math.pow(2, BASE_Z - introZ);
+    const cxMerc = (mx0 + mx1) / 2;
+    const cyMerc = (my0 + my1) / 2;
+    const zWideSafe = Math.max(2, Math.min(zWide, Math.floor(introZ)));
+    const wideScale = Math.pow(2, BASE_Z - zWideSafe);
+    const wideTilePx = 256 * wideScale;
+    const nWide = Math.pow(2, zWideSafe);
+    const wx0 = Math.max(0, Math.floor((cxMerc - 540 * introBpp) / wideTilePx) - 1);
+    const wx1 = Math.min(nWide - 1, Math.floor((cxMerc + 540 * introBpp) / wideTilePx) + 1);
+    const wy0 = Math.max(0, Math.floor((cyMerc - 960 * introBpp) / wideTilePx) - 1);
+    const wy1 = Math.min(nWide - 1, Math.floor((cyMerc + 960 * introBpp) / wideTilePx) + 1);
+
+    const latPadMid = Math.max(1.1, (latMax - latMin) * 0.45);
+    const lonPadMid = Math.max(1.1, (lonMax - lonMin) * 0.45);
 
     const tileSet = new Map();
     const addTiles = (list) => {
       for (const t of list) tileSet.set(`${t[0]}/${t[1]}/${t[2]}`, t);
     };
 
-    // Tier 1: Wide intro
+    // Tier 1: Exact full 9:16 intro viewport coverage (+1 tile margin on every side)
+    for (let y = wy0; y <= wy1; y++) {
+      for (let x = wx0; x <= wx1; x++) {
+        tileSet.set(`${zWideSafe}/${x}/${y}`, [zWideSafe, x, y]);
+      }
+    }
+    // Also cover full-year overview bounds at zOverview (prevents gaps during pull-backs)
     addTiles(
-      boundsToTiles(latMin - latPadWide, latMax + latPadWide, lonMin - lonPadWide, lonMax + lonPadWide, zWide)
+      boundsToTiles(latMin - Math.max(2.5, (latMax - latMin) * 0.7), latMax + Math.max(2.5, (latMax - latMin) * 0.7), lonMin - Math.max(2.5, (lonMax - lonMin) * 0.7), lonMax + Math.max(2.5, (lonMax - lonMin) * 0.7), zOverview)
     );
     // Tier 2: Main regional view
     const midTiles = boundsToTiles(latMin - latPadMid, latMax + latPadMid, lonMin - lonPadMid, lonMax + lonPadMid, zMid);

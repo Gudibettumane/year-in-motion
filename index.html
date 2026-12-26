@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
   <title>Year in Motion — Private Timeline Reel Generator</title>
   <meta name="description" content="Turn your Google Timeline JSON into a cinematic 9:16 satellite travel reel. 100% client-side — your file never leaves your browser." />
   <meta property="og:type" content="website" />
@@ -176,15 +177,15 @@
         <div class="theme-section">
           <span class="field-label">MAP &amp; ROUTE THEME</span>
           <div id="theme-picker" class="theme-picker" role="radiogroup" aria-label="Reel theme">
-            <button type="button" class="theme-chip selected" data-theme="classic">
+            <button type="button" class="theme-chip selected" role="radio" aria-checked="true" data-theme="classic">
               <span class="swatch" style="background:#FF6B2B; box-shadow:0 0 10px rgba(255,107,43,0.65);"></span>
               <span>Classic Vibrant</span>
             </button>
-            <button type="button" class="theme-chip" data-theme="dark">
+            <button type="button" class="theme-chip" role="radio" aria-checked="false" data-theme="dark">
               <span class="swatch" style="background:#F5B041; box-shadow:0 0 10px rgba(245,176,65,0.65);"></span>
               <span>Dark Cinematic</span>
             </button>
-            <button type="button" class="theme-chip" data-theme="emerald">
+            <button type="button" class="theme-chip" role="radio" aria-checked="false" data-theme="emerald">
               <span class="swatch" style="background:#34D399; box-shadow:0 0 10px rgba(52,211,153,0.65);"></span>
               <span>Minimal Emerald</span>
             </button>
@@ -216,7 +217,7 @@
         </p>
 
         <div class="progress-wrap">
-          <div class="progress-track">
+          <div id="progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Video export progress">
             <div id="progress-fill" class="progress-fill"></div>
           </div>
           <div class="progress-meta">

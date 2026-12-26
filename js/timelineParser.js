@@ -256,7 +256,7 @@ function buildYearData(year, homePrivate, homePublic, segs) {
         raw.push([pathPts[i][2], pathPts[i][3]]);
       }
     }
-    if (raw.length < 2) continue;
+    if (raw.length < 1) continue;
 
     // Find first and last point outside privacy clip radius
     let i0 = -1;
@@ -271,7 +271,9 @@ function buildYearData(year, homePrivate, homePublic, segs) {
 
     const clipped = raw.slice(i0, i1 + 1);
     const filtered = clipped.filter((p) => haversineKm(homePrivate, p) > innerClipKm);
-    if (filtered.length < 2) continue;
+    // Allow sparse 1-point outstation captures (common on iOS / battery-saver mode):
+    // we wrap with public home anchor on both ends so it renders a clean round-trip.
+    if (filtered.length < 1) continue;
 
     const cleanPts = removeBacktrackGlitches(filtered);
     // Discard crazy single-day GPS teleport glitches spanning > 6000 km
