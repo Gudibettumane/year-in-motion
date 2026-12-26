@@ -236,10 +236,27 @@ function buildYearData(year, homePrivate, homePublic, segs) {
 
   const groups = [];
   for (const d of farDays) {
-    if (!groups.length || dayDiff(groups[groups.length - 1][groups[groups.length - 1].length - 1], d) > 1) {
+    if (!groups.length) {
       groups.push([d]);
+      continue;
+    }
+    const prevGroup = groups[groups.length - 1];
+    const prevDay = prevGroup[prevGroup.length - 1];
+    const gap = dayDiff(prevDay, d);
+    if (gap <= 1) {
+      prevGroup.push(d);
+    } else if (gap <= 3) {
+      // Check if there were NO points near home between prevDay and d (common on iOS when stationary for a day!)
+      const hadHomeReturn = pathPts.some(
+        (p) => p[1] > prevDay && p[1] < d && haversineKm(homePrivate, [p[2], p[3]]) < innerClipKm
+      );
+      if (!hadHomeReturn) {
+        prevGroup.push(d);
+      } else {
+        groups.push([d]);
+      }
     } else {
-      groups[groups.length - 1].push(d);
+      groups.push([d]);
     }
   }
 
@@ -388,13 +405,17 @@ function buildYearData(year, homePrivate, homePublic, segs) {
     longest.isHero = true;
   }
 
+  // Ensure Full Year Total is never smaller than Outstation Distance (happens when iOS omits activity segments)
+  const finalOutKm = Math.round(allOutstationKm);
+  const finalFullKm = Math.max(Math.round(fullYearKm), finalOutKm);
+
   return {
     year,
     homeCenter: [homePublic[0], homePublic[1]],
     homeCity: '',
     regionLabel: '',
-    fullYearKm: Math.round(fullYearKm),
-    outstationKm: Math.round(allOutstationKm),
+    fullYearKm: finalFullKm,
+    outstationKm: finalOutKm,
     outstationTrips: trips.length,
     outstationDays: allOutstationDays,
     maxDistKm: trips.reduce((m, t) => Math.max(m, t.maxDistKm), 0),
