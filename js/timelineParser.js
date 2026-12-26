@@ -497,6 +497,7 @@ function cleanPlaceName(raw) {
     Belgaum: 'Belagavi',
     Hubli: 'Hubballi',
     Coorg: 'Kodagu',
+    Channapattana: 'Channapatna',
     Bombay: 'Mumbai',
     Madras: 'Chennai',
     Calcutta: 'Kolkata',
@@ -521,25 +522,25 @@ export async function geocodeYearLabels(yearData, onStatus, signal) {
   const cache = new Map();
   const queue = [];
 
-  // 1. Public home anchor -> snap to clean city centroid
+  // 1. Public home anchor -> snap to clean city centroid (zoom=10 stays broad for privacy)
   queue.push({
-    key: `${yearData.homeCenter[0].toFixed(1)},${yearData.homeCenter[1].toFixed(1)}`,
+    key: `${yearData.homeCenter[0].toFixed(2)},${yearData.homeCenter[1].toFixed(2)}`,
     lat: yearData.homeCenter[0],
     lon: yearData.homeCenter[1],
     isHome: true,
     zoom: 10,
   });
 
-  // 2. Unique rounded destinations
+  // 2. Unique rounded destinations (~1.1 km precision + zoom=12 for accurate town/mandal names instead of districts!)
   for (const t of yearData.trips) {
-    const dk = `${t.destLat.toFixed(1)},${t.destLon.toFixed(1)}`;
+    const dk = `${t.destLat.toFixed(2)},${t.destLon.toFixed(2)}`;
     if (!queue.some((q) => q.key === dk)) {
-      queue.push({ key: dk, lat: t.destLat, lon: t.destLon, isHome: false, zoom: 10 });
+      queue.push({ key: dk, lat: t.destLat, lon: t.destLon, isHome: false, zoom: 12 });
     }
     for (const s of t.secondaryStops) {
-      const sk = `${s.lat.toFixed(1)},${s.lon.toFixed(1)}`;
+      const sk = `${s.lat.toFixed(2)},${s.lon.toFixed(2)}`;
       if (!queue.some((q) => q.key === sk)) {
-        queue.push({ key: sk, lat: s.lat, lon: s.lon, isHome: false, zoom: 10 });
+        queue.push({ key: sk, lat: s.lat, lon: s.lon, isHome: false, zoom: 12 });
       }
     }
   }
@@ -552,19 +553,26 @@ export async function geocodeYearLabels(yearData, onStatus, signal) {
       const j = await fetchReverseGeocode(q.lat, q.lon, q.zoom, signal);
       if (j) {
         const addr = j.address || {};
+        // Prefer town/village/county (taluk/mandal) over huge district names like "Kurnool"
         const name = cleanPlaceName(
           addr.city ||
             addr.town ||
             addr.village ||
-            addr.state_district ||
+            addr.municipality ||
             addr.county ||
+            addr.state_district ||
             addr.suburb ||
             j.name ||
             ''
         );
-        cache.set(q.key, { name, addr, lat: +j.lat, lon: +j.lon });
+        const distPart = cleanPlaceName(addr.state_district || '');
+        const statePart = addr.state || addr.region || '';
+        const ctxParts = [];
+        if (distPart && distPart.toLowerCase() !== name.toLowerCase()) ctxParts.push(distPart);
+        if (statePart && statePart.toLowerCase() !== name.toLowerCase()) ctxParts.push(statePart);
+        cache.set(q.key, { name, context: ctxParts.join(', '), addr, lat: +j.lat, lon: +j.lon });
         if (q.isHome) {
-          yearData.homeCity = name || 'Home';
+          yearData.homeCity = name || '';
           const state = addr.state || addr.region || '';
           const country = addr.country || '';
           const parts = [state, country].filter(Boolean);
@@ -582,12 +590,14 @@ export async function geocodeYearLabels(yearData, onStatus, signal) {
 
   // Apply labels to trips (flag any unmapped stops cleanly so the user spots them!)
   for (const t of yearData.trips) {
-    const dk = `${t.destLat.toFixed(1)},${t.destLon.toFixed(1)}`;
-    const resolved = cache.get(dk)?.name || '';
+    const dk = `${t.destLat.toFixed(2)},${t.destLon.toFixed(2)}`;
+    const hit = cache.get(dk);
+    const resolved = hit?.name || '';
     t.city = resolved;
+    t.cityContext = hit?.context || '';
     t.cityUnmapped = !resolved;
     for (const s of t.secondaryStops) {
-      const sk = `${s.lat.toFixed(1)},${s.lon.toFixed(1)}`;
+      const sk = `${s.lat.toFixed(2)},${s.lon.toFixed(2)}`;
       s.name = cache.get(sk)?.name || '';
     }
     // Deduplicate secondary stops against primary city (keep unnamed ones out of default chips unless mapped)

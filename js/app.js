@@ -191,8 +191,9 @@ function populateTripsEditor(yd) {
     input.type = 'text';
     input.maxLength = 30;
     input.className = 'text-input' + (!tr.city ? ' unmapped' : '');
-    input.placeholder = 'Enter city or trip name (optional)';
+    input.placeholder = tr.cityContext ? `e.g. near ${tr.cityContext}` : 'Enter city or trip name (optional)';
     input.value = tr.city || '';
+    if (tr.cityContext) input.title = `Region: ${tr.cityContext}`;
     input.addEventListener('input', () => {
       tr.city = input.value.trim();
       input.classList.toggle('unmapped', false);
@@ -200,6 +201,13 @@ function populateTripsEditor(yd) {
 
     main.append(num, meta, input);
     row.appendChild(main);
+
+    if (tr.cityContext) {
+      const ctxEl = document.createElement('div');
+      ctxEl.className = 'trip-context';
+      ctxEl.textContent = tr.cityContext;
+      row.appendChild(ctxEl);
+    }
 
     if (tr.secondaryStops && tr.secondaryStops.length > 0) {
       const secWrap = document.createElement('div');
