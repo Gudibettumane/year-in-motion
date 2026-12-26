@@ -66,14 +66,66 @@
         <button id="btn-manual" class="link-btn" type="button">Fill trips manually</button>
       </div>
 
-      <details class="how-to">
-        <summary>How do I export my Google Timeline JSON? (Android &amp; iPhone)</summary>
-        <ol>
-          <li><strong>Android:</strong> Open <strong>Settings → Location → Location services → Timeline</strong> → tap <strong>Export Timeline data</strong>.</li>
-          <li><strong>iPhone:</strong> Open <strong>Google Maps</strong> → tap your <strong>profile picture → Your Timeline → ⋯ → Location &amp; privacy settings → Export Timeline data</strong> → choose <strong>Save to Files</strong>.</li>
-          <li>Drop the saved <code>.json</code> file above — exact home &amp; work locations are masked automatically.</li>
-        </ol>
-      </details>
+      <section id="export-guide" class="export-guide" aria-label="How to get your Timeline JSON file">
+        <div class="guide-head">
+          <div class="guide-heading">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>How to get your <code>.json</code> file</span>
+          </div>
+          <div class="guide-tabs" role="tablist" aria-label="Phone platform">
+            <button id="tab-android" class="guide-tab selected" type="button" role="tab" aria-selected="true" aria-controls="panel-android">Android</button>
+            <button id="tab-iphone" class="guide-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-iphone">iPhone</button>
+          </div>
+        </div>
+
+        <div id="panel-android" class="guide-panel active" role="tabpanel" aria-labelledby="tab-android">
+          <ol class="guide-steps">
+            <li>
+              <span class="step-num">1</span>
+              <span>Open your phone's <strong>Settings</strong> → <strong>Location</strong> → <strong>Location services</strong> → <strong>Timeline</strong>.</span>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <span>Tap <strong>Export Timeline data</strong> → <strong>Continue</strong> → save the file (usually named <code>Timeline.json</code> in <strong>Downloads</strong>).</span>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <span>Drop that saved <code>.json</code> file into the box above.</span>
+            </li>
+          </ol>
+          <p class="guide-tip">
+            <strong>Shortcut / Samsung / Pixel tip:</strong> If you don't see it in Settings, open <strong>Google Maps</strong> → tap your <strong>profile picture → Your Timeline → ⋯ → Location &amp; privacy settings → Export Timeline data</strong>.
+          </p>
+        </div>
+
+        <div id="panel-iphone" class="guide-panel" role="tabpanel" aria-labelledby="tab-iphone">
+          <ol class="guide-steps">
+            <li>
+              <span class="step-num">1</span>
+              <span>Open <strong>Google Maps</strong> → tap your <strong>profile picture</strong> (top right) → <strong>Your Timeline</strong>.</span>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <span>Tap <strong>⋯</strong> (top right) → <strong>Location &amp; privacy settings</strong> → <strong>Export Timeline data</strong>.</span>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <span>Tap <strong>Save to Files</strong> (saves <code>location-history.json</code>), then drop it above — or AirDrop it to a laptop for the fastest export.</span>
+            </li>
+          </ol>
+          <p class="guide-tip">
+            <strong>Note:</strong> Older trips missing? Check that Timeline isn't set to 3-month auto-delete and Location is set to <strong>Always</strong> — or just use <button type="button" class="inline-guide-btn" data-open-manual>Fill trips manually</button>.
+          </p>
+        </div>
+
+        <p class="guide-takeout-note">
+          Can't find it on Google Takeout? Google moved Timeline onto your phone, so you must export it directly from your device (not the website).
+        </p>
+      </section>
 
       <p class="footnote">
         City labels are fetched from OpenStreetMap using rounded destination coordinates only — never your home address. Satellite imagery © Esri World Imagery. Anonymous, cookieless visit counts via Cloudflare Web Analytics.

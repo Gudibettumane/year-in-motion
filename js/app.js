@@ -663,6 +663,26 @@ async function buildManualYear() {
 
 $('btn-demo').addEventListener('click', loadDemoData);
 $('btn-manual').addEventListener('click', openManualBuilder);
+document.querySelectorAll('[data-open-manual]').forEach((el) => {
+  el.addEventListener('click', openManualBuilder);
+});
+
+// Export guide platform tabs (auto-select iPhone for iOS visitors!)
+function selectGuideTab(platform) {
+  const isIos = platform === 'iphone';
+  $('tab-android').classList.toggle('selected', !isIos);
+  $('tab-android').setAttribute('aria-selected', String(!isIos));
+  $('tab-iphone').classList.toggle('selected', isIos);
+  $('tab-iphone').setAttribute('aria-selected', String(isIos));
+  $('panel-android').classList.toggle('active', !isIos);
+  $('panel-iphone').classList.toggle('active', isIos);
+}
+$('tab-android').addEventListener('click', () => selectGuideTab('android'));
+$('tab-iphone').addEventListener('click', () => selectGuideTab('iphone'));
+if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+  selectGuideTab('iphone');
+}
+
 $('btn-manual-back').addEventListener('click', () => {
   if (activeAbort) {
     activeAbort.abort();
