@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gudibettumane.github.io/year-in-motion/sitemap.xml
