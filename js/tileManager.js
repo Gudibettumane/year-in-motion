@@ -190,19 +190,19 @@ export class TileManager {
    * Draws all loaded tiles intersecting the current camera viewport in zoom order
    * (coarse fallback underneath, sharper tiles seamlessly layered on top).
    */
-  drawViewport(ctx, camBx, camBy, viewZoom, width, height) {
+  drawViewport(ctx, camBx, camBy, viewZoom, width, height, mapFilter = 'contrast(1.06) saturate(1.18) brightness(0.95)') {
     const bpp = Math.pow(2, BASE_Z - viewZoom);
     const vx0 = camBx - (width / 2) * bpp;
     const vy0 = camBy - (height / 2) * bpp;
     const vx1 = camBx + (width / 2) * bpp;
     const vy1 = camBy + (height / 2) * bpp;
 
-    ctx.fillStyle = '#101816';
+    ctx.fillStyle = '#0d1312';
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle natural vibrant grading right on GPU!
+    // Theme-aware GPU-accelerated satellite color grading!
     ctx.save();
-    ctx.filter = 'contrast(1.06) saturate(1.18) brightness(0.95)';
+    ctx.filter = mapFilter;
 
     for (const z of this.loadedZooms) {
       // Skip ultra-coarse zooms once much sharper layers cover the view, or ultra-fine when zoomed way out

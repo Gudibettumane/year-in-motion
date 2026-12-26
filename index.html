@@ -58,6 +58,13 @@
 
       <div id="upload-status" class="status-line hidden"></div>
 
+      <div class="alt-actions">
+        <span class="alt-label">No timeline file handy?</span>
+        <button id="btn-demo" class="link-btn accent-link" type="button">Try with Demo Data</button>
+        <span class="alt-sep">·</span>
+        <button id="btn-manual" class="link-btn" type="button">Fill trips manually</button>
+      </div>
+
       <details class="how-to">
         <summary>How do I export my Google Timeline JSON? (Android &amp; iPhone)</summary>
         <ol>
@@ -70,6 +77,43 @@
       <p class="footnote">
         City labels are fetched from OpenStreetMap using rounded destination coordinates only — never your home address. Satellite imagery © Esri World Imagery.
       </p>
+    </section>
+
+    <!-- STEP 1B: MANUAL TRIP BUILDER (no JSON required) -->
+    <section id="view-manual" class="panel view">
+      <div class="eyebrow">MANUAL MODE · NO FILE NEEDED</div>
+      <h2 class="step-title">Build your year manually</h2>
+      <p class="step-sub">
+        Enter your home city and the places you visited — we'll map curved routes between them automatically.
+      </p>
+
+      <div class="manual-top-fields">
+        <label class="field">
+          <span class="field-label">YEAR</span>
+          <input id="manual-year" class="text-input" type="text" maxlength="4" value="2026" />
+        </label>
+        <label class="field">
+          <span class="field-label">HOME CITY</span>
+          <input id="manual-home" class="text-input" type="text" maxlength="48" placeholder="e.g. Bengaluru, India" />
+        </label>
+      </div>
+
+      <div id="manual-trip-list" class="trip-list"></div>
+
+      <div class="manual-add-row">
+        <button id="btn-add-manual-trip" class="btn btn-secondary btn-sm" type="button">+ Add trip</button>
+      </div>
+
+      <div id="manual-status" class="status-line hidden"></div>
+
+      <div class="actions" style="margin-top: 22px;">
+        <button id="btn-manual-next" class="btn btn-primary" type="button">
+          Next: Choose theme &amp; preview
+        </button>
+        <button id="btn-manual-back" class="btn btn-ghost" type="button">
+          Back
+        </button>
+      </div>
     </section>
 
     <!-- STEP 2: PICK YEAR -->
@@ -128,6 +172,24 @@
         </div>
 
         <div id="trip-list" class="trip-list"></div>
+
+        <div class="theme-section">
+          <span class="field-label">MAP &amp; ROUTE THEME</span>
+          <div id="theme-picker" class="theme-picker" role="radiogroup" aria-label="Reel theme">
+            <button type="button" class="theme-chip selected" data-theme="classic">
+              <span class="swatch" style="background:#FF6B2B; box-shadow:0 0 10px rgba(255,107,43,0.65);"></span>
+              <span>Classic Vibrant</span>
+            </button>
+            <button type="button" class="theme-chip" data-theme="dark">
+              <span class="swatch" style="background:#F5B041; box-shadow:0 0 10px rgba(245,176,65,0.65);"></span>
+              <span>Dark Cinematic</span>
+            </button>
+            <button type="button" class="theme-chip" data-theme="emerald">
+              <span class="swatch" style="background:#34D399; box-shadow:0 0 10px rgba(52,211,153,0.65);"></span>
+              <span>Minimal Emerald</span>
+            </button>
+          </div>
+        </div>
 
         <div class="actions" style="margin-top: 24px;">
           <button id="btn-generate" class="btn btn-primary" type="button">

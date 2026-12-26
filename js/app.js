@@ -1,4 +1,5 @@
-import { parseTimelineFile, geocodeYearLabels } from './timelineParser.js';
+import { parseTimelineFile, geocodeYearLabels, haversineKm } from './timelineParser.js';
+import { getDemoYears } from './demoData.js';
 import { TileManager } from './tileManager.js';
 import { ReelRenderer } from './reelRenderer.js';
 import { exportReelVideo, hasWebCodecs } from './videoExporter.js';
@@ -7,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 
 const views = {
   upload: $('view-upload'),
+  manual: $('view-manual'),
   year: $('view-year'),
   trips: $('view-trips'),
   render: $('view-render'),
@@ -43,6 +45,7 @@ function fmtEta(sec) {
 // App state (explicitly cleared on reset / clear)
 let yearsData = [];
 let selectedYearIdx = 0;
+let selectedTheme = 'classic';
 let activeAbort = null;
 let currentBlobUrl = null;
 const tileManager = new TileManager();
@@ -320,8 +323,8 @@ async function startGeneration() {
       signal
     );
 
-    // 2. Build renderer & preview opening frame immediately
-    const renderer = new ReelRenderer(yd, tileManager);
+    // 2. Build renderer with selected theme & preview opening frame immediately
+    const renderer = new ReelRenderer(yd, tileManager, selectedTheme);
     renderer.renderFrame(ctx, 1.9);
 
     // 3. Encode video locally (30 fps for silky fast browser exports on all laptops)
@@ -360,6 +363,7 @@ async function startGeneration() {
     $('done-meta').textContent =
       `${yd.year} · ${Math.round(renderer.totalDuration)}s · 1080×1920 @ ${fps} fps · ${sizeMb} MB (${result.engine})`;
 
+    $('btn-another-year').classList.toggle('hidden', yearsData.length <= 1);
     activeAbort = null;
     showView('done');
   } catch (err) {
@@ -402,8 +406,235 @@ dropzone.addEventListener('keydown', (e) => {
   }
 });
 
+function loadDemoData() {
+  revokeResultUrl();
+  tileManager.clear();
+  yearsData = getDemoYears();
+  selectedYearIdx = 0;
+  setUploadStatus('');
+  openTripsEditor();
+}
+
+// -------------------- Manual Trip Builder --------------------
+function setManualStatus(msg, isError = false) {
+  const el = $('manual-status');
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    el.classList.remove('error');
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.classList.toggle('error', isError);
+}
+
+function addManualRow(place = '', start = '', end = '') {
+  const list = $('manual-trip-list');
+  const row = document.createElement('div');
+  row.className = 'manual-row';
+
+  const inpPlace = document.createElement('input');
+  inpPlace.type = 'text';
+  inpPlace.className = 'text-input manual-place';
+  inpPlace.placeholder = 'Destination city (e.g. Goa, India)';
+  inpPlace.value = place;
+
+  const inpStart = document.createElement('input');
+  inpStart.type = 'date';
+  inpStart.className = 'text-input manual-start';
+  inpStart.value = start;
+
+  const inpEnd = document.createElement('input');
+  inpEnd.type = 'date';
+  inpEnd.className = 'text-input manual-end';
+  inpEnd.value = end;
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'btn-icon-del';
+  del.title = 'Remove trip';
+  del.textContent = '×';
+  del.addEventListener('click', () => {
+    if (list.children.length > 1) row.remove();
+  });
+
+  row.append(inpPlace, inpStart, inpEnd, del);
+  list.appendChild(row);
+}
+
+function openManualBuilder() {
+  setManualStatus('');
+  const list = $('manual-trip-list');
+  if (list.children.length === 0) {
+    addManualRow('', '2026-02-14', '2026-02-16');
+    addManualRow('', '2026-06-12', '2026-06-15');
+    addManualRow('', '2026-10-20', '2026-10-24');
+  }
+  showView('manual');
+}
+
+async function forwardGeocode(query) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=en&addressdetails=1&q=${encodeURIComponent(query)}`;
+  const r = await fetch(url);
+  if (!r.ok) return null;
+  const arr = await r.json();
+  if (!Array.isArray(arr) || !arr[0]) return null;
+  const item = arr[0];
+  const addr = item.address || {};
+  const city =
+    addr.city || addr.town || addr.village || addr.state || query.split(',')[0].trim();
+  const region = [addr.state || addr.region, addr.country].filter(Boolean).join(' · ').toUpperCase();
+  return { lat: +item.lat, lon: +item.lon, name: city, region };
+}
+
+function makeCurvedRoundTrip(home, dest, bend = 0.14, steps = 20) {
+  // Smooth outward arc + subtly mirrored return arc so both legs look gorgeous on the map
+  const dLat = dest[0] - home[0];
+  const dLon = dest[1] - home[1];
+  const dist = Math.hypot(dLat, dLon) || 1;
+  const nx = -dLon / dist;
+  const ny = dLat / dist;
+
+  const arc = (a, b, sign) => {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const offset = Math.sin(Math.PI * t) * dist * bend * sign;
+      pts.push([
+        +(a[0] + (b[0] - a[0]) * t + ny * offset).toFixed(4),
+        +(a[1] + (b[1] - a[1]) * t + nx * offset).toFixed(4),
+      ]);
+    }
+    return pts;
+  };
+  const outLeg = arc(home, dest, 1);
+  const backLeg = arc(dest, home, 0.55);
+  return outLeg.concat(backLeg.slice(1));
+}
+
+async function buildManualYear() {
+  const year = ($('manual-year').value.trim() || '2026').replace(/[^\d]/g, '').slice(0, 4) || '2026';
+  const homeQuery = $('manual-home').value.trim();
+  if (!homeQuery) {
+    setManualStatus('Please enter your home city first.', true);
+    return;
+  }
+
+  const rows = Array.from($('manual-trip-list').children)
+    .map((r) => ({
+      place: r.querySelector('.manual-place').value.trim(),
+      start: r.querySelector('.manual-start').value,
+      end: r.querySelector('.manual-end').value,
+    }))
+    .filter((r) => r.place.length > 0);
+
+  if (rows.length === 0) {
+    setManualStatus('Please add at least one destination.', true);
+    return;
+  }
+
+  const btn = $('btn-manual-next');
+  btn.disabled = true;
+  try {
+    setManualStatus(`Finding ${homeQuery}…`);
+    const homeGeo = await forwardGeocode(homeQuery);
+    if (!homeGeo) {
+      setManualStatus(`Could not find "${homeQuery}". Try adding the country (e.g. "Bengaluru, India").`, true);
+      btn.disabled = false;
+      return;
+    }
+
+    const trips = [];
+    for (let i = 0; i < rows.length; i++) {
+      await new Promise((r) => setTimeout(r, 1050));
+      setManualStatus(`Finding ${rows[i].place} (${i + 1}/${rows.length})…`);
+      const geo = await forwardGeocode(rows[i].place);
+      if (!geo) {
+        setManualStatus(`Could not find "${rows[i].place}". Try adding the state or country.`, true);
+        btn.disabled = false;
+        return;
+      }
+      const startDate = rows[i].start || `${year}-${String(Math.min(12, i * 2 + 2)).padStart(2, '0')}-10`;
+      const endDate = rows[i].end && rows[i].end >= startDate ? rows[i].end : startDate;
+      const days = Math.max(1, Math.round((Date.parse(endDate + 'T00:00:00Z') - Date.parse(startDate + 'T00:00:00Z')) / 86400000) + 1);
+      const oneWay = haversineKm([homeGeo.lat, homeGeo.lon], [geo.lat, geo.lon]);
+      const roundTripKm = Math.round(oneWay * 2 * 1.22); // Realistic highway factor
+      const track = makeCurvedRoundTrip([homeGeo.lat, homeGeo.lon], [geo.lat, geo.lon], 0.14);
+
+      trips.push({
+        id: i + 1,
+        startDate,
+        endDate,
+        days,
+        isHero: days >= 2 || oneWay >= 120,
+        segKm: Math.max(20, roundTripKm),
+        pathKm: Math.max(20, roundTripKm),
+        maxDistKm: Math.round(oneWay),
+        destLat: geo.lat,
+        destLon: geo.lon,
+        farLat: geo.lat,
+        farLon: geo.lon,
+        city: geo.name,
+        secondaryStops: [],
+        track,
+      });
+    }
+
+    trips.sort((a, b) => a.startDate.localeCompare(b.startDate));
+    trips.forEach((t, i) => (t.id = i + 1));
+
+    const outKm = trips.reduce((s, t) => s + t.segKm, 0);
+    const yd = {
+      year,
+      homeCenter: [homeGeo.lat, homeGeo.lon],
+      homeCity: homeGeo.name,
+      regionLabel: homeGeo.region,
+      fullYearKm: outKm,
+      outstationKm: outKm,
+      outstationTrips: trips.length,
+      outstationDays: trips.reduce((s, t) => s + t.days, 0),
+      maxDistKm: trips.reduce((m, t) => Math.max(m, t.maxDistKm), 0),
+      trips,
+      allTracks: trips.map((t) => t.track),
+      privacyRadiusKm: 0,
+      _geocoded: true,
+      _isManual: true,
+    };
+
+    yearsData = [yd];
+    selectedYearIdx = 0;
+    setManualStatus('');
+    btn.disabled = false;
+    openTripsEditor();
+  } catch (err) {
+    console.error(err);
+    setManualStatus(`Lookup failed: ${err?.message || err}`, true);
+    btn.disabled = false;
+  }
+}
+
+$('btn-demo').addEventListener('click', loadDemoData);
+$('btn-manual').addEventListener('click', openManualBuilder);
+$('btn-manual-back').addEventListener('click', () => showView('upload'));
+$('btn-add-manual-trip').addEventListener('click', () => addManualRow());
+$('btn-manual-next').addEventListener('click', buildManualYear);
+
+// Theme picker
+document.querySelectorAll('.theme-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    selectedTheme = chip.dataset.theme || 'classic';
+    document.querySelectorAll('.theme-chip').forEach((c) => c.classList.toggle('selected', c === chip));
+  });
+});
+
 $('btn-to-trips').addEventListener('click', openTripsEditor);
-$('btn-back-year').addEventListener('click', () => showView('year'));
+$('btn-back-year').addEventListener('click', () => {
+  const yd = yearsData[selectedYearIdx];
+  if (yd?._isManual) showView('manual');
+  else if (yd?._isDemo) showView('upload');
+  else showView('year');
+});
 $('input-home-city').addEventListener('input', (e) => {
   e.target.classList.toggle('unmapped', !e.target.value.trim());
 });

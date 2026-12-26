@@ -19,6 +19,8 @@
 ## Features
 
 - **100% Local Processing:** No backend, no accounts, no file uploads. Your timeline never leaves your device.
+- **Demo Mode & Manual Trip Builder:** No timeline JSON handy? Click **Try with Demo Data** for an instant fictional California Coast & Sierra reel, or **Fill trips manually** to type your own cities & dates and animate curved arcs between them.
+- **3 Theme Presets:** Switch between **Classic Vibrant** (warm orange), **Dark Cinematic** (moody gold), and **Minimal Emerald** (deep teal & mint) — grading both the satellite imagery and animated routes.
 - **Android & iPhone Support:** Reads both Google's on-device Android export (`Timeline.json` with `semanticSegments`) and iPhone export (`location-history.json` root array with `geo:` coordinates).
 - **Automatic Home & Work Privacy Masking:** Detects your private home center, clips points inside your home radius (28 km outer / 22 km inner for outstation trips), and anchors routes to a rounded public city center.
 - **Editable Trip Names:** Place names are auto-filled via OpenStreetMap Nominatim, with unmapped stops clearly highlighted so you can rename Home City, intro subtitle, destinations, and secondary stops before rendering.

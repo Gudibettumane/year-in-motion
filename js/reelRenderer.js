@@ -4,8 +4,60 @@ import { BASE_Z, latLonToMerc } from './tileManager.js';
 export const REEL_W = 1080;
 export const REEL_H = 1920;
 
-const ORANGE = '#FF6B2B';
-const ORANGE_GLOW = 'rgba(255, 118, 28, 0.85)';
+export const THEMES = {
+  classic: {
+    id: 'classic',
+    name: 'Classic Vibrant',
+    accent: '#FF6B2B',
+    glow: 'rgba(255, 118, 28, 0.85)',
+    heat: 'rgba(255, 130, 30, 0.42)',
+    haloCore: 'rgba(255, 150, 60, 0.92)',
+    haloMid: 'rgba(255, 107, 43, 0.42)',
+    haloOuter: 'rgba(255, 107, 43, 0)',
+    badgeFill: 'rgba(255, 107, 43, 0.16)',
+    badgeStroke: 'rgba(255, 107, 43, 0.62)',
+    badgeText: 'rgba(255, 238, 226, 0.96)',
+    coreLine: 'rgba(255, 234, 218, 0.85)',
+    mapFilter: 'contrast(1.06) saturate(1.18) brightness(0.95)',
+    cardFill: 'rgba(10, 14, 18, 0.68)',
+    dimTint: '8, 12, 16',
+  },
+  dark: {
+    id: 'dark',
+    name: 'Dark Cinematic',
+    accent: '#F5B041',
+    glow: 'rgba(245, 176, 65, 0.90)',
+    heat: 'rgba(245, 176, 65, 0.46)',
+    haloCore: 'rgba(255, 214, 120, 0.95)',
+    haloMid: 'rgba(245, 176, 65, 0.44)',
+    haloOuter: 'rgba(245, 176, 65, 0)',
+    badgeFill: 'rgba(245, 176, 65, 0.15)',
+    badgeStroke: 'rgba(245, 176, 65, 0.62)',
+    badgeText: 'rgba(255, 245, 220, 0.96)',
+    coreLine: 'rgba(255, 248, 225, 0.90)',
+    mapFilter: 'brightness(0.56) contrast(1.22) saturate(0.45)',
+    cardFill: 'rgba(8, 10, 14, 0.74)',
+    dimTint: '6, 8, 12',
+  },
+  emerald: {
+    id: 'emerald',
+    name: 'Minimal Emerald',
+    accent: '#34D399',
+    glow: 'rgba(52, 211, 153, 0.88)',
+    heat: 'rgba(52, 211, 153, 0.40)',
+    haloCore: 'rgba(140, 250, 208, 0.95)',
+    haloMid: 'rgba(52, 211, 153, 0.42)',
+    haloOuter: 'rgba(52, 211, 153, 0)',
+    badgeFill: 'rgba(52, 211, 153, 0.14)',
+    badgeStroke: 'rgba(52, 211, 153, 0.58)',
+    badgeText: 'rgba(220, 255, 240, 0.96)',
+    coreLine: 'rgba(224, 255, 243, 0.88)',
+    mapFilter: 'brightness(0.76) contrast(1.14) saturate(0.78) hue-rotate(-10deg)',
+    cardFill: 'rgba(7, 15, 14, 0.70)',
+    dimTint: '6, 14, 13',
+  },
+};
+
 const FONT_DISPLAY = '"Bahnschrift", "DIN Alternate", "Segoe UI", "Inter", system-ui, sans-serif';
 const FONT_UI = '"Segoe UI", "Inter", system-ui, -apple-system, sans-serif';
 
@@ -138,9 +190,10 @@ function tracePolyline(ctx, pts, camBx, camBy, camZ) {
 }
 
 export class ReelRenderer {
-  constructor(yearData, tileManager) {
+  constructor(yearData, tileManager, themeId = 'classic') {
     this.data = yearData;
     this.tiles = tileManager;
+    this.theme = THEMES[themeId] || THEMES.classic;
     this.homeMerc = latLonToMerc(yearData.homeCenter[0], yearData.homeCenter[1], BASE_Z);
 
     // Pre-measure all tracks (for heatmap) and spotlight trips
@@ -320,16 +373,16 @@ export class ReelRenderer {
     ctx.lineWidth = 10;
     if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
 
-    // Soft outer warm orange glow
-    ctx.shadowColor = ORANGE_GLOW;
+    // Soft outer themed glow
+    ctx.shadowColor = this.theme.glow;
     ctx.shadowBlur = 22 * glowStrength;
-    ctx.strokeStyle = ORANGE;
+    ctx.strokeStyle = this.theme.accent;
     ctx.lineWidth = 6.2;
     if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
 
-    // Crisp warm-white inner filament
+    // Crisp luminous inner filament
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 234, 218, 0.85)';
+    ctx.strokeStyle = this.theme.coreLine;
     ctx.lineWidth = 2.2;
     if (tracePolyline(ctx, pts, camBx, camBy, camZ)) ctx.stroke();
 
@@ -347,7 +400,7 @@ export class ReelRenderer {
     hc.lineJoin = 'round';
     hc.filter = 'blur(6px)';
     const bpp = Math.pow(2, BASE_Z - camZ);
-    hc.strokeStyle = 'rgba(255, 130, 30, 0.42)';
+    hc.strokeStyle = this.theme.heat;
     hc.lineWidth = 5.5;
     for (const m of this.allMeasuredTracks) {
       if (m.pts.length < 2) continue;
@@ -374,15 +427,15 @@ export class ReelRenderer {
     ctx.globalAlpha = alpha;
     const rad = (34 + 8 * Math.sin(pulse)) * scale;
     const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad);
-    g.addColorStop(0, 'rgba(255, 150, 60, 0.92)');
-    g.addColorStop(0.4, 'rgba(255, 107, 43, 0.42)');
-    g.addColorStop(1, 'rgba(255, 107, 43, 0)');
+    g.addColorStop(0, this.theme.haloCore);
+    g.addColorStop(0.4, this.theme.haloMid);
+    g.addColorStop(1, this.theme.haloOuter);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(sx, sy, rad, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = ORANGE;
+    ctx.fillStyle = this.theme.accent;
     ctx.beginPath();
     ctx.arc(sx, sy, 10.5 * scale, 0, Math.PI * 2);
     ctx.fill();
@@ -406,7 +459,7 @@ export class ReelRenderer {
       const rr = 10 + 52 * easeOutCubic(rippleT);
       ctx.save();
       ctx.globalAlpha = alpha * Math.pow(1 - rippleT, 1.6) * 0.85;
-      ctx.strokeStyle = isPrimary ? ORANGE : '#FFFFFF';
+      ctx.strokeStyle = isPrimary ? this.theme.accent : '#FFFFFF';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(sx, sy, rr, 0, Math.PI * 2);
@@ -420,7 +473,7 @@ export class ReelRenderer {
     ctx.arc(sx, sy, r + 3, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = isPrimary ? ORANGE : '#FFFFFF';
+    ctx.fillStyle = isPrimary ? this.theme.accent : '#FFFFFF';
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.fill();
@@ -480,7 +533,7 @@ export class ReelRenderer {
     ctx.strokeStyle = 'rgba(255,255,255,0.26)';
     ctx.stroke();
 
-    ctx.fillStyle = ORANGE;
+    ctx.fillStyle = this.theme.accent;
     ctx.beginPath();
     ctx.arc(x + 30, y + 32, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -512,7 +565,7 @@ export class ReelRenderer {
     const numW = ctx.measureText(kmStr).width;
 
     ctx.font = `600 28px ${FONT_DISPLAY}`;
-    ctx.fillStyle = ORANGE;
+    ctx.fillStyle = this.theme.accent;
     ctx.fillText('KM', 70 + numW + 10, 1458);
 
     ctx.font = `600 18px ${FONT_UI}`;
@@ -528,12 +581,12 @@ export class ReelRenderer {
     const curX = px0 + (px1 - px0) * clamp01(progFrac);
     if (curX > px0 + 2) {
       roundRectPath(ctx, px0, py - 2, curX - px0, 4, 2);
-      ctx.fillStyle = ORANGE;
+      ctx.fillStyle = this.theme.accent;
       ctx.fill();
     }
     for (const mf of this.tripMarksFrac) {
       const mx = px0 + (px1 - px0) * mf;
-      ctx.fillStyle = mf <= progFrac + 0.001 ? ORANGE : 'rgba(255,255,255,0.5)';
+      ctx.fillStyle = mf <= progFrac + 0.001 ? this.theme.accent : 'rgba(255,255,255,0.5)';
       ctx.beginPath();
       ctx.arc(mx, py, 4, 0, Math.PI * 2);
       ctx.fill();
@@ -545,8 +598,8 @@ export class ReelRenderer {
     const cam = this._getCamera(tSec);
     const [camBx, camBy, camZ] = cam;
 
-    // 1. Satellite mosaic viewport
-    this.tiles.drawViewport(ctx, camBx, camBy, camZ, REEL_W, REEL_H);
+    // 1. Satellite mosaic viewport with selected theme color grading
+    this.tiles.drawViewport(ctx, camBx, camBy, camZ, REEL_W, REEL_H, this.theme.mapFilter);
 
     // 2. Subtle vignette & top/bottom atmospheric scrims
     ctx.drawImage(this._vigCanvas, 0, 0);
@@ -575,7 +628,7 @@ export class ReelRenderer {
 
         ctx.shadowBlur = 0;
         roundRectPath(ctx, REEL_W / 2 - 58, 952 + yRise, 116, 5, 3);
-        ctx.fillStyle = ORANGE;
+        ctx.fillStyle = this.theme.accent;
         ctx.fill();
 
         ctx.shadowColor = 'rgba(0,0,0,0.75)';
@@ -684,7 +737,7 @@ export class ReelRenderer {
         ctx.shadowBlur = 20;
 
         ctx.font = `700 22px ${FONT_UI}`;
-        ctx.fillStyle = ORANGE;
+        ctx.fillStyle = this.theme.accent;
         drawTrackedText(ctx, `${this.data.year}  ·  FULL MAP`, REEL_W / 2, 238, 6, 'center');
 
         ctx.font = `700 62px ${FONT_DISPLAY}`;
@@ -707,7 +760,7 @@ export class ReelRenderer {
     this._drawHeatmap(ctx, camBx, camBy, camZ, 0.72 * (1 - 0.35 * dim));
     this._drawCompletedTrails(ctx, this.allMeasuredTracks.map((m) => m.pts), camBx, camBy, camZ, 0.52 * (1 - 0.30 * dim), 2.4);
 
-    ctx.fillStyle = `rgba(8, 12, 16, ${(0.42 * dim).toFixed(3)})`;
+    ctx.fillStyle = `rgba(${this.theme.dimTint}, ${(0.42 * dim).toFixed(3)})`;
     ctx.fillRect(0, 0, REEL_W, REEL_H);
 
     const ca = easeOutCubic(clamp01((u - 0.08) / 0.18));
@@ -728,7 +781,7 @@ export class ReelRenderer {
       ctx.save();
       ctx.clip();
       ctx.drawImage(this._blurCanvas, cx, cy, cw, ch);
-      ctx.fillStyle = 'rgba(10, 14, 18, 0.68)';
+      ctx.fillStyle = this.theme.cardFill;
       ctx.fillRect(cx, cy, cw, ch);
       ctx.restore();
 
@@ -738,7 +791,7 @@ export class ReelRenderer {
 
       ctx.textBaseline = 'middle';
       ctx.font = `700 24px ${FONT_UI}`;
-      ctx.fillStyle = ORANGE;
+      ctx.fillStyle = this.theme.accent;
       drawTrackedText(ctx, `${this.data.year}  ·  YEAR IN REVIEW`, REEL_W / 2, cy + 94, 7, 'center');
 
       const countU = easeOutCubic(clamp01((u - 0.08) / 0.32));
@@ -788,14 +841,14 @@ export class ReelRenderer {
       const bx = REEL_W / 2 - bw / 2;
       const by = cy + 628;
       roundRectPath(ctx, bx, by, bw, bh, 31);
-      ctx.fillStyle = 'rgba(255, 107, 43, 0.16)';
+      ctx.fillStyle = this.theme.badgeFill;
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(255, 107, 43, 0.62)';
+      ctx.strokeStyle = this.theme.badgeStroke;
       ctx.stroke();
 
       ctx.font = `700 22px ${FONT_UI}`;
-      ctx.fillStyle = 'rgba(255, 238, 226, 0.96)';
+      ctx.fillStyle = this.theme.badgeText;
       drawTrackedText(ctx, `FULL YEAR TOTAL  ·  ${this.data.fullYearKm.toLocaleString('en-US')} KM`, REEL_W / 2, by + bh / 2 + 1, 3, 'center');
 
       ctx.font = `600 23px ${FONT_DISPLAY}`;
