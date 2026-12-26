@@ -802,6 +802,15 @@ if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
   selectGuideTab('iphone');
 }
 
+// Show compact tip only inside Instagram / Facebook in-app browsers
+if (/Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent)) {
+  const inappBanner = $('inapp-banner');
+  inappBanner?.classList.remove('hidden');
+  $('btn-dismiss-inapp')?.addEventListener('click', () => {
+    inappBanner?.classList.add('hidden');
+  });
+}
+
 // -------------------- Add Missing Trip (on Review screen) --------------------
 function setExtraTripStatus(msg, isError = false) {
   const el = $('extra-trip-status');
