@@ -1,6 +1,5 @@
-// Client-side MP4 export using WebCodecs (VideoEncoder) + vendored mp4-muxer.
+// Client-side MP4 export using WebCodecs (VideoEncoder) + lazily loaded vendored mp4-muxer.
 // Graceful fallback to MediaRecorder (WebM) for browsers without WebCodecs AVC.
-import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
 import { REEL_W, REEL_H } from './reelRenderer.js';
 
 export function hasWebCodecs() {
@@ -57,6 +56,10 @@ export async function exportReelVideo({ renderer, canvas, fps = 30, onProgress, 
 }
 
 async function encodeWithWebCodecs({ renderer, canvas, ctx, cfg, fps, onProgress, signal }) {
+  const { Muxer, ArrayBufferTarget } = await import('../vendor/mp4-muxer.mjs');
+  if (signal?.aborted) {
+    throw new DOMException('Cancelled', 'AbortError');
+  }
   const totalFrames = Math.ceil(renderer.totalDuration * fps);
   const frameDurationUs = Math.round(1_000_000 / fps);
 
