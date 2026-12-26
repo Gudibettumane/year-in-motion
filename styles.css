@@ -358,7 +358,7 @@ html, body {
 
 .guide-tab.selected {
   background: var(--accent);
-  color: #ffffff;
+  color: #0b0e12;
 }
 
 .guide-tab:focus-visible {
@@ -565,7 +565,7 @@ html, body {
 
 .btn-primary {
   background: var(--accent);
-  color: #ffffff;
+  color: #0b0e12;
   box-shadow: 0 10px 26px rgba(255, 107, 43, 0.34);
 }
 
