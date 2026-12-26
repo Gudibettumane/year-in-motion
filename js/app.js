@@ -73,6 +73,7 @@ function clearAllData() {
   $('file-input').value = '';
   $('year-grid').innerHTML = '';
   setUploadStatus('');
+  if (typeof closeExtraTripForm === 'function') closeExtraTripForm();
   showView('upload');
 }
 
@@ -156,6 +157,86 @@ function fmtDateShort(d0, d1) {
   return `${am} ${ad}–${bm} ${bd}`;
 }
 
+function updateTripsSummary(yd) {
+  const includedCount = yd.trips.filter((t) => !t.excluded).length;
+  const hiddenCount = yd.trips.length - includedCount;
+  const unmappedCount = yd.trips.filter((t) => !t.excluded && !t.city).length;
+
+  let seq = 0;
+  document.querySelectorAll('#trip-list .trip-row').forEach((row, i) => {
+    const tr = yd.trips[i];
+    if (!tr) return;
+    const isHidden = Boolean(tr.excluded);
+    row.classList.toggle('excluded', isHidden);
+    const numEl = row.querySelector('.trip-num');
+    if (numEl) {
+      if (isHidden) {
+        numEl.textContent = '—';
+      } else {
+        seq++;
+        numEl.textContent = String(seq).padStart(2, '0');
+      }
+    }
+    const nameInp = row.querySelector('.trip-name-input');
+    if (nameInp) nameInp.disabled = isHidden;
+    row.querySelectorAll('.sec-input').forEach((si) => {
+      si.disabled = isHidden;
+    });
+  });
+
+  const subParts = [];
+  if (hiddenCount > 0) {
+    subParts.push(`${includedCount} of ${yd.trips.length} trip${yd.trips.length === 1 ? '' : 's'} included (${hiddenCount} hidden from reel & heatmap).`);
+  } else {
+    subParts.push('Auto-filled from OpenStreetMap. Rename, uncheck to skip, or add missing trips before rendering.');
+  }
+  if (unmappedCount > 0) {
+    subParts.push(`${unmappedCount} unmapped (highlighted) — type a name or leave blank.`);
+  }
+  $('trips-sub').textContent = subParts.join(' ');
+
+  const genBtn = $('btn-generate');
+  const genErr = $('trips-gen-error');
+  if (includedCount === 0) {
+    genBtn.disabled = true;
+    genErr.textContent = 'Keep at least one trip checked (or add a missing trip) to generate your reel.';
+    genErr.classList.remove('hidden');
+  } else {
+    genBtn.disabled = false;
+    genErr.textContent = '';
+    genErr.classList.add('hidden');
+  }
+}
+
+function buildRenderYearData(yd) {
+  const includedRaw = yd.trips.filter((t) => !t.excluded);
+  const trips = includedRaw.map((t, i) => ({ ...t, id: i + 1 }));
+  const excludedJsonKm = yd.trips
+    .filter((t) => !t._added && t.excluded)
+    .reduce((s, t) => s + (t.segKm || 0), 0);
+  const addedIncludedKm = includedRaw
+    .filter((t) => t._added)
+    .reduce((s, t) => s + (t.segKm || 0), 0);
+
+  const outstationKm = Math.round(includedRaw.reduce((s, t) => s + (t.segKm || 0), 0));
+  const outstationDays = includedRaw.reduce((s, t) => s + (t.days || 0), 0);
+  const maxDistKm = includedRaw.reduce((m, t) => Math.max(m, t.maxDistKm || 0), 0);
+  const fullYearKm = yd._isManual
+    ? outstationKm
+    : Math.max(outstationKm, Math.round(yd.fullYearKm - excludedJsonKm + addedIncludedKm));
+
+  return {
+    ...yd,
+    trips,
+    allTracks: includedRaw.map((t) => t.track),
+    outstationTrips: trips.length,
+    outstationKm,
+    outstationDays,
+    maxDistKm,
+    fullYearKm,
+  };
+}
+
 function populateTripsEditor(yd) {
   const homeInput = $('input-home-city');
   homeInput.value = yd.homeCity || '';
@@ -165,14 +246,25 @@ function populateTripsEditor(yd) {
   const list = $('trip-list');
   list.innerHTML = '';
 
-  let unmappedCount = 0;
   yd.trips.forEach((tr, i) => {
-    if (!tr.city) unmappedCount++;
     const row = document.createElement('div');
-    row.className = 'trip-row' + (tr.isHero ? ' hero' : '');
+    row.className = 'trip-row' + (tr.isHero ? ' hero' : '') + (tr.excluded ? ' excluded' : '');
 
     const main = document.createElement('div');
     main.className = 'trip-row-main';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = `trip-include-${i + 1}`;
+    cb.name = `trip-include-${i + 1}`;
+    cb.className = 'trip-include-cb';
+    cb.checked = !tr.excluded;
+    cb.title = 'Include this trip in the reel';
+    cb.setAttribute('aria-label', `Include trip ${i + 1}${tr.city ? ` (${tr.city})` : ''} in reel`);
+    cb.addEventListener('change', () => {
+      tr.excluded = !cb.checked;
+      updateTripsSummary(yd);
+    });
 
     const num = document.createElement('div');
     num.className = 'trip-num';
@@ -186,7 +278,12 @@ function populateTripsEditor(yd) {
     const stats = document.createElement('div');
     stats.className = 'trip-stats';
     stats.textContent = `${Math.round(tr.segKm).toLocaleString('en-US')} km · ${tr.days}d`;
-    if (!tr.city) {
+    if (tr._added) {
+      const addedBadge = document.createElement('span');
+      addedBadge.className = 'trip-badge-added';
+      addedBadge.textContent = 'Added';
+      stats.appendChild(addedBadge);
+    } else if (!tr.city) {
       const miss = document.createElement('span');
       miss.className = 'trip-badge-missing';
       miss.textContent = 'Unmapped';
@@ -199,7 +296,7 @@ function populateTripsEditor(yd) {
     input.id = `trip-name-${i + 1}`;
     input.name = `trip-name-${i + 1}`;
     input.maxLength = 30;
-    input.className = 'text-input' + (!tr.city ? ' unmapped' : '');
+    input.className = 'text-input trip-name-input' + (!tr.city ? ' unmapped' : '');
     input.placeholder = tr.cityContext ? `e.g. near ${tr.cityContext}` : 'Enter city or trip name (optional)';
     input.setAttribute('aria-label', `Trip ${i + 1} name`);
     input.value = tr.city || '';
@@ -207,9 +304,26 @@ function populateTripsEditor(yd) {
     input.addEventListener('input', () => {
       tr.city = input.value.trim();
       input.classList.toggle('unmapped', false);
+      updateTripsSummary(yd);
     });
 
-    main.append(num, meta, input);
+    const rightSlot = document.createElement('div');
+    rightSlot.className = 'trip-row-right';
+    if (tr._added) {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-icon-del trip-del-btn';
+      delBtn.title = 'Delete added trip';
+      delBtn.setAttribute('aria-label', `Delete added trip ${tr.city || i + 1}`);
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', () => {
+        yd.trips.splice(i, 1);
+        populateTripsEditor(yd);
+      });
+      rightSlot.appendChild(delBtn);
+    }
+
+    main.append(cb, num, meta, input, rightSlot);
     row.appendChild(main);
 
     if (tr.cityContext) {
@@ -247,11 +361,7 @@ function populateTripsEditor(yd) {
     list.appendChild(row);
   });
 
-  if (unmappedCount > 0) {
-    $('trips-sub').textContent = `Auto-filled from OpenStreetMap. ${unmappedCount} place${unmappedCount === 1 ? ' was' : 's were'} unmapped (highlighted) — type a name or leave blank.`;
-  } else {
-    $('trips-sub').textContent = 'Auto-filled from OpenStreetMap. Rename anything or leave as-is before rendering.';
-  }
+  updateTripsSummary(yd);
   $('btn-back-year').textContent = yd._isDemo || yd._isManual ? 'Back' : 'Back to years';
 }
 
@@ -261,6 +371,7 @@ async function openTripsEditor() {
 
   showView('trips');
   $('trips-year-label').textContent = `${yd.year} · REVIEW LABELS`;
+  closeExtraTripForm();
 
   if (yd._geocoded) {
     $('geocode-bar').classList.add('hidden');
@@ -308,8 +419,15 @@ async function startGeneration() {
   if (!yd) return;
 
   // Apply latest Home & Region subtitle edits right before render
+  closeExtraTripForm();
   yd.homeCity = $('input-home-city').value.trim();
   yd.regionLabel = $('input-region-label').value.trim().toUpperCase();
+
+  const renderYd = buildRenderYearData(yd);
+  if (renderYd.trips.length === 0) {
+    updateTripsSummary(yd);
+    return;
+  }
 
   activeAbort = new AbortController();
   const { signal } = activeAbort;
@@ -318,7 +436,7 @@ async function startGeneration() {
   tileManager.clear();
 
   showView('render');
-  $('render-year-label').textContent = `${yd.year} · RENDERING`;
+  $('render-year-label').textContent = `${renderYd.year} · RENDERING`;
   $('render-phase').textContent = 'Preparing your reel…';
   $('render-sub').textContent =
     'Everything runs privately inside this tab. Keep this window open until encoding finishes.';
@@ -335,7 +453,7 @@ async function startGeneration() {
     // 1. Download CORS-safe Esri World Imagery satellite tiles
     $('progress-fill').style.width = '4%';
     await tileManager.preloadForYear(
-      yd,
+      renderYd,
       (msg, frac) => {
         $('render-phase').textContent = msg;
         const pct = Math.round(4 + frac * 26);
@@ -346,7 +464,7 @@ async function startGeneration() {
     );
 
     // 2. Build renderer with selected theme & preview opening frame immediately
-    const renderer = new ReelRenderer(yd, tileManager, selectedTheme);
+    const renderer = new ReelRenderer(renderYd, tileManager, selectedTheme);
     renderer.renderFrame(ctx, 1.9);
 
     // 3. Encode video locally (30 fps for silky fast browser exports on all laptops)
@@ -379,12 +497,12 @@ async function startGeneration() {
 
     const dl = $('btn-download');
     dl.href = currentBlobUrl;
-    dl.download = `${yd.year}_Year_In_Motion.${result.ext}`;
+    dl.download = `${renderYd.year}_Year_In_Motion.${result.ext}`;
     dl.textContent = `Download ${result.ext.toUpperCase()}`;
 
     const sizeMb = (result.blob.size / 1048576).toFixed(1);
     $('done-meta').textContent =
-      `${yd.year} · ${Math.round(renderer.totalDuration)}s · 1080×1920 @ ${fps} fps · ${sizeMb} MB (${result.engine})`;
+      `${renderYd.year} · ${Math.round(renderer.totalDuration)}s · 1080×1920 @ ${fps} fps · ${sizeMb} MB (${result.engine})`;
 
     $('btn-another-year').classList.toggle('hidden', yearsData.length <= 1);
     activeAbort = null;
@@ -683,6 +801,133 @@ if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
   selectGuideTab('iphone');
 }
 
+// -------------------- Add Missing Trip (on Review screen) --------------------
+function setExtraTripStatus(msg, isError = false) {
+  const el = $('extra-trip-status');
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    el.classList.remove('error');
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.classList.toggle('error', isError);
+}
+
+function closeExtraTripForm() {
+  if (activeAbort) {
+    activeAbort.abort();
+    activeAbort = null;
+  }
+  setExtraTripStatus('');
+  $('extra-trip-form').classList.add('hidden');
+  $('btn-add-extra-trip').classList.remove('hidden');
+  $('btn-extra-trip-save').disabled = false;
+}
+
+function openExtraTripForm() {
+  const yd = yearsData[selectedYearIdx];
+  const yr = yd?.year || '2026';
+  $('extra-trip-place').value = '';
+  $('extra-trip-start').value = `${yr}-06-15`;
+  $('extra-trip-end').value = `${yr}-06-16`;
+  setExtraTripStatus('');
+  $('btn-add-extra-trip').classList.add('hidden');
+  $('extra-trip-form').classList.remove('hidden');
+  $('extra-trip-place').focus();
+}
+
+async function saveExtraTrip() {
+  const yd = yearsData[selectedYearIdx];
+  if (!yd) return;
+  const query = $('extra-trip-place').value.trim();
+  if (!query) {
+    setExtraTripStatus('Enter a destination city (e.g. "Mysuru, India").', true);
+    return;
+  }
+  if (!yd.homeCenter || yd.homeCenter.length < 2) {
+    setExtraTripStatus('Missing home area coordinates for this year.', true);
+    return;
+  }
+
+  const saveBtn = $('btn-extra-trip-save');
+  saveBtn.disabled = true;
+  activeAbort = new AbortController();
+  const { signal } = activeAbort;
+
+  try {
+    setExtraTripStatus(`Finding ${query}…`);
+    const geo = await forwardGeocode(query, signal);
+    if (!geo) {
+      setExtraTripStatus(`Could not find "${query}". Try adding the state or country.`, true);
+      saveBtn.disabled = false;
+      activeAbort = null;
+      return;
+    }
+
+    const startDate = $('extra-trip-start').value || `${yd.year}-06-15`;
+    const rawEnd = $('extra-trip-end').value;
+    const endDate = rawEnd && rawEnd >= startDate ? rawEnd : startDate;
+    const days = Math.max(
+      1,
+      Math.round((Date.parse(endDate + 'T00:00:00Z') - Date.parse(startDate + 'T00:00:00Z')) / 86400000) + 1
+    );
+    const oneWay = haversineKm(yd.homeCenter, [geo.lat, geo.lon]);
+    const roundTripKm = Math.round(oneWay * 2 * 1.22);
+    const track = makeCurvedRoundTrip(yd.homeCenter, [geo.lat, geo.lon], 0.14);
+
+    yd.trips.push({
+      id: yd.trips.length + 1,
+      startDate,
+      endDate,
+      days,
+      isHero: days >= 2 || oneWay >= 120,
+      segKm: Math.max(20, roundTripKm),
+      pathKm: Math.max(20, roundTripKm),
+      maxDistKm: Math.round(oneWay),
+      destLat: geo.lat,
+      destLon: geo.lon,
+      farLat: geo.lat,
+      farLon: geo.lon,
+      city: geo.name,
+      cityContext: geo.region || '',
+      secondaryStops: [],
+      track,
+      _added: true,
+      excluded: false,
+    });
+
+    yd.trips.sort((a, b) => a.startDate.localeCompare(b.startDate));
+    yd.trips.forEach((t, idx) => {
+      t.id = idx + 1;
+    });
+
+    activeAbort = null;
+    closeExtraTripForm();
+    populateTripsEditor(yd);
+  } catch (err) {
+    activeAbort = null;
+    saveBtn.disabled = false;
+    if (err?.name === 'AbortError') {
+      setExtraTripStatus('');
+      return;
+    }
+    console.error(err);
+    setExtraTripStatus(`Lookup failed: ${err?.message || err}`, true);
+  }
+}
+
+$('btn-add-extra-trip').addEventListener('click', openExtraTripForm);
+$('btn-extra-trip-cancel').addEventListener('click', closeExtraTripForm);
+$('btn-extra-trip-save').addEventListener('click', saveExtraTrip);
+$('extra-trip-place').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    saveExtraTrip();
+  }
+});
+
 $('btn-manual-back').addEventListener('click', () => {
   if (activeAbort) {
     activeAbort.abort();
@@ -707,6 +952,7 @@ document.querySelectorAll('.theme-chip').forEach((chip) => {
 
 $('btn-to-trips').addEventListener('click', openTripsEditor);
 $('btn-back-year').addEventListener('click', () => {
+  closeExtraTripForm();
   const yd = yearsData[selectedYearIdx];
   if (yd?._isManual) showView('manual');
   else if (yd?._isDemo) showView('upload');
