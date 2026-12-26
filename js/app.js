@@ -46,6 +46,7 @@ function fmtEta(sec) {
 let yearsData = [];
 let selectedYearIdx = 0;
 let selectedTheme = 'classic';
+let selectedDuration = 60;
 let activeAbort = null;
 let currentBlobUrl = null;
 const tileManager = new TileManager();
@@ -463,9 +464,9 @@ async function startGeneration() {
       signal
     );
 
-    // 2. Build renderer with selected theme & preview opening frame immediately
-    const renderer = new ReelRenderer(renderYd, tileManager, selectedTheme);
-    renderer.renderFrame(ctx, 1.9);
+    // 2. Build renderer with selected theme & duration and preview opening frame immediately
+    const renderer = new ReelRenderer(renderYd, tileManager, selectedTheme, selectedDuration);
+    renderer.renderFrame(ctx, Math.min(1.9, renderer.introEnd * 0.45));
 
     // 3. Encode video locally (30 fps for silky fast browser exports on all laptops)
     const fps = 30;
@@ -939,10 +940,22 @@ $('btn-add-manual-trip').addEventListener('click', () => addManualRow());
 $('btn-manual-next').addEventListener('click', buildManualYear);
 
 // Theme picker
-document.querySelectorAll('.theme-chip').forEach((chip) => {
+document.querySelectorAll('#theme-picker .theme-chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     selectedTheme = chip.dataset.theme || 'classic';
-    document.querySelectorAll('.theme-chip').forEach((c) => {
+    document.querySelectorAll('#theme-picker .theme-chip').forEach((c) => {
+      const sel = c === chip;
+      c.classList.toggle('selected', sel);
+      c.setAttribute('aria-checked', sel ? 'true' : 'false');
+    });
+  });
+});
+
+// Duration picker
+document.querySelectorAll('#duration-picker .duration-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    selectedDuration = Number(chip.dataset.duration) || 60;
+    document.querySelectorAll('#duration-picker .duration-chip').forEach((c) => {
       const sel = c === chip;
       c.classList.toggle('selected', sel);
       c.setAttribute('aria-checked', sel ? 'true' : 'false');

@@ -1150,6 +1150,12 @@ html, body {
   flex-shrink: 0;
 }
 
+.duration-chip {
+  min-width: 68px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Attribution footer (plain text, generous clear space) */
 .site-footer {
   margin-top: 36px;

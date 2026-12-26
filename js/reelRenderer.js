@@ -189,8 +189,15 @@ function tracePolyline(ctx, pts, camBx, camBy, camZ) {
   return true;
 }
 
+const DURATION_PRESETS = {
+  30: { intro: 2.6, trips: 19.0, heatmap: 4.2, outro: 4.2 },
+  45: { intro: 3.4, trips: 30.2, heatmap: 5.7, outro: 5.7 },
+  60: { intro: 4.2, trips: 41.4, heatmap: 7.2, outro: 7.2 },
+  90: { intro: 5.0, trips: 66.0, heatmap: 9.5, outro: 9.5 },
+};
+
 export class ReelRenderer {
-  constructor(yearData, tileManager, themeId = 'classic') {
+  constructor(yearData, tileManager, themeId = 'classic', targetDurationSec = 60) {
     this.data = yearData;
     this.tiles = tileManager;
     this.theme = THEMES[themeId] || THEMES.classic;
@@ -199,10 +206,10 @@ export class ReelRenderer {
     // Pre-measure all tracks (for heatmap) and spotlight trips
     this.allMeasuredTracks = yearData.allTracks.map(measureTrack);
 
-    // Dynamic duration targeting ~60s regardless of trip count
-    this.introEnd = 4.2;
-    const targetTripsSec = 41.4;
-    const nTrips = yearData.trips.length;
+    // Dynamic duration matching user's chosen preset (30s / 45s / 60s / 90s)
+    const preset = DURATION_PRESETS[Number(targetDurationSec)] || DURATION_PRESETS[60];
+    this.introEnd = preset.intro;
+    const targetTripsSec = preset.trips;
     const rawWeights = yearData.trips.map((t) => (t.isHero ? 1.65 : 0.95));
     const wSum = rawWeights.reduce((a, b) => a + b, 0) || 1;
 
@@ -210,7 +217,7 @@ export class ReelRenderer {
     let cumKm = 0;
     this.trips = yearData.trips.map((t, i) => {
       const m = measureTrack(t.track);
-      const dur = Math.max(2.2, Math.min(7.5, (rawWeights[i] / wSum) * targetTripsSec));
+      const dur = (rawWeights[i] / wSum) * targetTripsSec;
       const fitCam = computeFitCam(m.pts, 145, 350, 535, 3.0, 10.65);
       const destMerc = latLonToMerc(t.destLat, t.destLon, BASE_Z);
       const destCam = [destMerc[0], destMerc[1], Math.min(11.1, fitCam[2] + 0.75)];
@@ -236,8 +243,8 @@ export class ReelRenderer {
     this.kmScale = cumKm > 0 ? yearData.outstationKm / cumKm : 1;
 
     this.tripsEnd = cursor;
-    this.heatmapEnd = this.tripsEnd + 7.2;
-    this.totalDuration = this.heatmapEnd + 7.2;
+    this.heatmapEnd = this.tripsEnd + preset.heatmap;
+    this.totalDuration = this.heatmapEnd + preset.outro;
 
     const allPts = this.allMeasuredTracks.flatMap((m) => m.pts);
     this.fullCam = computeFitCam(allPts, 130, 360, 410, 2.8, 10.2);
@@ -333,9 +340,11 @@ export class ReelRenderer {
       return this.fullCam;
     }
     if (tSec < this.heatmapEnd) {
-      const u = easeInOutCubic(Math.min(1, (tSec - this.tripsEnd) / 1.5));
+      const heatmapDur = Math.max(0.1, this.heatmapEnd - this.tripsEnd);
+      const pullDur = Math.min(1.5, heatmapDur * 0.25);
+      const u = easeInOutCubic(Math.min(1, (tSec - this.tripsEnd) / pullDur));
       const base = this._interpCam(this.trips[this.trips.length - 1].fitCam, this.fullCam, u);
-      const breathe = 0.08 * smoothstep((tSec - this.tripsEnd - 1.5) / 5.7);
+      const breathe = 0.08 * smoothstep((tSec - this.tripsEnd - pullDur) / Math.max(0.1, heatmapDur - pullDur));
       return [base[0], base[1], base[2] + breathe];
     }
     const u = (tSec - this.heatmapEnd) / Math.max(0.1, this.totalDuration - this.heatmapEnd);
@@ -606,13 +615,14 @@ export class ReelRenderer {
 
     // ---------- INTRO ----------
     if (tSec < this.introEnd) {
-      if (tSec > 2.2) {
+      const iu = tSec / Math.max(0.1, this.introEnd);
+      if (iu > 0.52) {
         const bp = toScreen(this.homeMerc, camBx, camBy, camZ);
-        const ba = smoothstep((tSec - 2.2) / 1.1);
-        this._drawPinAndLabel(ctx, bp[0], bp[1], this.data.homeCity, ba, (tSec - 2.2) / 1.5, false, 0, 34, 'center');
+        const ba = smoothstep((iu - 0.52) / 0.26);
+        this._drawPinAndLabel(ctx, bp[0], bp[1], this.data.homeCity, ba, (iu - 0.52) / 0.36, false, 0, 34, 'center');
       }
-      const aIn = easeOutCubic(clamp01((tSec - 0.25) / 0.85));
-      const aOut = 1 - easeInOutCubic(clamp01((tSec - 3.35) / 0.80));
+      const aIn = easeOutCubic(clamp01((iu - 0.06) / 0.20));
+      const aOut = 1 - easeInOutCubic(clamp01((iu - 0.80) / 0.19));
       const ta = aIn * aOut;
       if (ta > 0.01) {
         ctx.save();
