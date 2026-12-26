@@ -52,6 +52,7 @@ Open **[gudibettumane.github.io/year-in-motion](https://gudibettumane.github.io/
 | **Immediate Wipe** | After extracting compact, home-clipped outstation routes per year, references to the raw JSON string and parsed segments are immediately dropped for garbage collection. |
 | **City Labels** | Looks up place names from OpenStreetMap Nominatim using rounded destination coordinates (~1 km precision) — never your exact home address. |
 | **Satellite Tiles** | Fetches public CORS-enabled imagery tiles from Esri World Imagery for your trip region. |
+| **Analytics** | Anonymous, cookieless pageview counts via Cloudflare Web Analytics (no personal data, no ads, no cross-site tracking). |
 | **Clear / Close** | Clicking **Clear data & start over** revokes blob URLs and closes all decoded `ImageBitmap` tiles. |
 
 ---
