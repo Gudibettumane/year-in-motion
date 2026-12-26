@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Year in Motion — Private Timeline Reel Generator</title>
+  <meta name="description" content="Turn your Google Timeline JSON into a cinematic 9:16 satellite travel reel. 100% client-side — your file never leaves your browser." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0e12'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ff6b2b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-text">YEAR IN MOTION</span>
+      </div>
+      <div class="privacy-chip" title="All parsing, map rendering, and MP4 encoding run locally inside your browser.">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+        <span>100% Local · Zero Upload</span>
+      </div>
+    </header>
+
+    <!-- STEP 1: UPLOAD -->
+    <section id="view-upload" class="panel view active">
+      <h1 class="hero-title">Your year on the map,<br /><span class="accent">in 60 seconds.</span></h1>
+      <p class="hero-sub">
+        Drop your Google Timeline JSON export to generate a crisp 9:16 satellite travel reel.
+        Your file stays on this device and is wiped from memory immediately after parsing.
+      </p>
+
+      <label id="dropzone" class="dropzone" for="file-input" tabindex="0">
+        <input id="file-input" type="file" accept=".json,application/json" hidden />
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4" />
+            <path d="m7 9 5-5 5 5" />
+            <path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2" />
+          </svg>
+        </div>
+        <div class="dz-title">Drop your Timeline JSON here</div>
+        <div class="dz-hint">or click to browse · Google on-device export (<code>semanticSegments</code>)</div>
+      </label>
+
+      <div id="upload-status" class="status-line hidden"></div>
+
+      <details class="how-to">
+        <summary>How do I export my Google Timeline JSON?</summary>
+        <ol>
+          <li>Open <strong>Settings → Location → Location services → Timeline</strong> on your phone (or Google Maps → Your Timeline → ⋯).</li>
+          <li>Tap <strong>Export Timeline data</strong> and save the <code>.json</code> file.</li>
+          <li>Drop it above — exact home &amp; work locations are masked automatically.</li>
+        </ol>
+      </details>
+
+      <p class="footnote">
+        City labels are fetched from OpenStreetMap using rounded destination coordinates only — never your home address. Satellite imagery © Esri World Imagery.
+      </p>
+    </section>
+
+    <!-- STEP 2: PICK YEAR -->
+    <section id="view-year" class="panel view">
+      <div class="wiped-banner">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+        <span id="wiped-text">Raw timeline wiped from memory — home &amp; work radius masked.</span>
+      </div>
+
+      <h2 class="step-title">Pick a year</h2>
+      <p class="step-sub">Choose which year to turn into a 60-second satellite reel.</p>
+
+      <div id="year-grid" class="year-grid"></div>
+
+      <div class="actions">
+        <button id="btn-to-trips" class="btn btn-primary" type="button">
+          Next: Name trips
+        </button>
+        <button id="btn-reset-1" class="btn btn-ghost" type="button">
+          Use another file
+        </button>
+      </div>
+
+      <p id="codec-note" class="codec-note hidden"></p>
+    </section>
+
+    <!-- STEP 2B: NAME TRIPS (optional review before render) -->
+    <section id="view-trips" class="panel view">
+      <div class="trips-header">
+        <div>
+          <div class="eyebrow" id="trips-year-label">2026 · REVIEW LABELS</div>
+          <h2 class="step-title">Name your trips</h2>
+          <p class="step-sub" id="trips-sub">
+            Auto-filled from OpenStreetMap. Rename anything or fill in unmapped places before rendering.
+          </p>
+        </div>
+      </div>
+
+      <div id="geocode-bar" class="geocode-bar hidden">
+        <div class="spinner"></div>
+        <span id="geocode-status">Looking up place names…</span>
+      </div>
+
+      <div id="trips-editor" class="hidden">
+        <div class="home-fields">
+          <label class="field">
+            <span class="field-label">HOME CITY</span>
+            <input id="input-home-city" class="text-input" type="text" maxlength="28" placeholder="e.g. Bengaluru" />
+          </label>
+          <label class="field">
+            <span class="field-label">INTRO SUBTITLE</span>
+            <input id="input-region-label" class="text-input" type="text" maxlength="36" placeholder="e.g. KARNATAKA · INDIA" />
+          </label>
+        </div>
+
+        <div id="trip-list" class="trip-list"></div>
+
+        <div class="actions" style="margin-top: 24px;">
+          <button id="btn-generate" class="btn btn-primary" type="button">
+            Generate MP4 Reel
+          </button>
+          <button id="btn-back-year" class="btn btn-ghost" type="button">
+            Back to years
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: GENERATING / LIVE PREVIEW -->
+    <section id="view-render" class="panel view view-split">
+      <div class="phone-frame">
+        <canvas id="render-canvas" width="1080" height="1920"></canvas>
+      </div>
+
+      <div class="render-side">
+        <div class="eyebrow" id="render-year-label">2026 · RENDERING</div>
+        <h2 class="step-title" id="render-phase">Preparing your reel…</h2>
+        <p class="step-sub" id="render-sub">
+          Everything runs privately inside this tab. Keep this window open until encoding finishes.
+        </p>
+
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="progress-pct">0%</span>
+            <span id="progress-eta"></span>
+          </div>
+        </div>
+
+        <button id="btn-cancel" class="btn btn-ghost" type="button">Cancel</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: DONE -->
+    <section id="view-done" class="panel view view-split">
+      <div class="phone-frame">
+        <video id="result-video" controls playsinline loop></video>
+      </div>
+
+      <div class="render-side">
+        <div class="eyebrow success-text">READY TO SHARE</div>
+        <h2 class="step-title">Your reel is ready.</h2>
+        <p class="step-sub" id="done-meta">1080×1920 vertical reel, ready for Instagram Reels or YouTube Shorts.</p>
+
+        <div class="done-actions">
+          <a id="btn-download" class="btn btn-primary" download="Year_In_Motion.mp4">
+            Download MP4
+          </a>
+          <button id="btn-edit-names" class="btn btn-secondary" type="button">
+            Edit trip names
+          </button>
+          <button id="btn-another-year" class="btn btn-secondary" type="button">
+            Pick another year
+          </button>
+          <button id="btn-clear-all" class="btn btn-ghost" type="button">
+            Clear data &amp; start over
+          </button>
+        </div>
+
+        <div class="wiped-banner subtle">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <span>No copies saved anywhere. Close this tab or click Clear to erase from memory.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
