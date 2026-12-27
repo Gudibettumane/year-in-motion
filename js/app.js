@@ -180,8 +180,6 @@ function updateTripsSummary(yd) {
     }
     const nameInp = row.querySelector('.trip-name-input');
     if (nameInp) nameInp.disabled = isHidden;
-    const modeSel = row.querySelector('.trip-mode-select');
-    if (modeSel) modeSel.disabled = isHidden;
     row.querySelectorAll('.sec-input').forEach((si) => {
       si.disabled = isHidden;
     });
@@ -310,29 +308,6 @@ function populateTripsEditor(yd) {
       updateTripsSummary(yd);
     });
 
-    const modeSel = document.createElement('select');
-    modeSel.id = `trip-mode-${i + 1}`;
-    modeSel.name = `trip-mode-${i + 1}`;
-    modeSel.className = 'text-input trip-mode-select';
-    modeSel.setAttribute('aria-label', `Trip ${i + 1} mode of transport`);
-    for (const [val, lbl] of [
-      ['', 'No mode'],
-      ['bike', 'Bike'],
-      ['car', 'Car'],
-      ['bus', 'Bus'],
-      ['train', 'Train'],
-      ['flight', 'Flight'],
-    ]) {
-      const opt = document.createElement('option');
-      opt.value = val;
-      opt.textContent = lbl;
-      modeSel.appendChild(opt);
-    }
-    modeSel.value = tr.mode || '';
-    modeSel.addEventListener('change', () => {
-      tr.mode = modeSel.value;
-    });
-
     const rightSlot = document.createElement('div');
     rightSlot.className = 'trip-row-right';
     if (tr._added) {
@@ -349,7 +324,7 @@ function populateTripsEditor(yd) {
       rightSlot.appendChild(delBtn);
     }
 
-    main.append(cb, num, meta, input, modeSel, rightSlot);
+    main.append(cb, num, meta, input, rightSlot);
     row.appendChild(main);
 
     if (tr.cityContext) {
@@ -867,7 +842,6 @@ function openExtraTripForm() {
   $('extra-trip-place').value = '';
   $('extra-trip-start').value = `${yr}-06-15`;
   $('extra-trip-end').value = `${yr}-06-16`;
-  $('extra-trip-mode').value = '';
   setExtraTripStatus('');
   $('btn-add-extra-trip').classList.add('hidden');
   $('extra-trip-form').classList.remove('hidden');
@@ -928,7 +902,6 @@ async function saveExtraTrip() {
       farLon: geo.lon,
       city: geo.name,
       cityContext: geo.region || '',
-      mode: $('extra-trip-mode').value || '',
       secondaryStops: [],
       track,
       _added: true,

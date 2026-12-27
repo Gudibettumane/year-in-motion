@@ -863,22 +863,9 @@ html, body {
 
 .trip-row-main {
   display: grid;
-  grid-template-columns: 22px 36px 168px minmax(0, 1fr) 104px auto;
+  grid-template-columns: 22px 36px 168px minmax(0, 1fr) auto;
   align-items: center;
   gap: 11px;
-}
-
-.trip-mode-select {
-  color-scheme: dark;
-  padding: 9px 10px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.trip-mode-select:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 .trip-include-cb {
@@ -901,8 +888,8 @@ html, body {
 }
 
 @media (min-width: 761px) {
-  .trip-row-main:not(:has(.trip-del-btn)) .trip-mode-select {
-    grid-column: 5 / -1;
+  .trip-row-main:not(:has(.trip-del-btn)) .trip-name-input {
+    grid-column: 4 / -1;
   }
 }
 
@@ -943,7 +930,7 @@ html, body {
 
 .extra-trip-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 136px 136px 108px;
+  grid-template-columns: minmax(0, 1fr) 142px 142px;
   gap: 10px;
 }
 
@@ -1297,21 +1284,14 @@ html, body {
   .trip-row-main {
     grid-template-columns: 22px 34px minmax(0, 1fr) auto;
   }
-  .trip-row-main .text-input.trip-name-input {
-    grid-column: 1 / -1;
-  }
-  .trip-row-main .trip-mode-select {
-    grid-column: 1 / -2;
-  }
-  .trip-row-main:not(:has(.trip-del-btn)) .trip-mode-select {
+  .trip-row-main .text-input {
     grid-column: 1 / -1;
   }
   .extra-trip-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
   }
-  .extra-trip-grid #extra-trip-place,
-  .extra-trip-grid #extra-trip-mode {
+  .extra-trip-grid #extra-trip-place {
     grid-column: 1 / -1;
   }
   .sec-stops,

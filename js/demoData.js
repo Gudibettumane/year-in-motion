@@ -18,7 +18,6 @@ function makeDemoYear() {
       farLat: 36.2704,
       farLon: -121.8081,
       city: 'Big Sur',
-      mode: 'car',
       secondaryStops: [{ lat: 36.6002, lon: -121.8947, name: 'Monterey' }],
       track: [
         sf,
@@ -53,7 +52,6 @@ function makeDemoYear() {
       farLat: 38.2975,
       farLon: -122.2869,
       city: 'Napa Valley',
-      mode: 'bike',
       secondaryStops: [],
       track: [
         sf,
@@ -80,7 +78,6 @@ function makeDemoYear() {
       farLat: 37.7459,
       farLon: -119.5332,
       city: 'Yosemite',
-      mode: 'bus',
       secondaryStops: [],
       track: [
         sf,
@@ -114,7 +111,6 @@ function makeDemoYear() {
       farLat: 39.0968,
       farLon: -120.0324,
       city: 'Lake Tahoe',
-      mode: 'train',
       secondaryStops: [{ lat: 38.5816, lon: -121.4944, name: 'Sacramento' }],
       track: [
         sf,
@@ -147,7 +143,6 @@ function makeDemoYear() {
       farLat: 39.4457,
       farLon: -123.8053,
       city: 'Fort Bragg',
-      mode: 'car',
       secondaryStops: [],
       track: [
         sf,
@@ -177,7 +172,6 @@ function makeDemoYear() {
       farLat: 34.4208,
       farLon: -119.6982,
       city: 'Santa Barbara',
-      mode: 'flight',
       secondaryStops: [{ lat: 35.2828, lon: -120.6596, name: 'San Luis Obispo' }],
       track: [
         sf,

@@ -137,23 +137,11 @@ function publicCityAnchor(privateHome) {
 }
 
 function buildYearData(year, homePrivate, homePublic, segs) {
-function normalizeTransportMode(rawType) {
-  if (!rawType || typeof rawType !== 'string') return null;
-  const t = rawType.trim().toUpperCase().replace(/\s+/g, '_');
-  if (t === 'FLYING' || t === 'AIRPLANE') return 'flight';
-  if (t === 'IN_TRAIN' || t === 'IN_SUBWAY' || t === 'IN_TRAM' || t === 'RAIL') return 'train';
-  if (t === 'IN_BUS' || t === 'BUS') return 'bus';
-  if (t === 'MOTORCYCLING' || t === 'CYCLING' || t === 'BIKING') return 'bike';
-  if (t === 'IN_PASSENGER_VEHICLE' || t === 'IN_VEHICLE' || t === 'IN_TAXI' || t === 'DRIVING') return 'car';
-  return null;
-}
-
   let fullYearKm = 0;
   const modeKm = {};
   const pathPts = []; // [epochMs, dateStr, lat, lon]
   const dailyMaxD = new Map();
   const dailyKm = new Map();
-  const dailyModes = new Map();
   const dailyVisits = new Map();
 
   for (let i = 0; i < segs.length; i++) {
@@ -171,15 +159,6 @@ function normalizeTransportMode(rawType) {
         fullYearKm += dkm;
         modeKm[typ] = (modeKm[typ] || 0) + dkm;
         dailyKm.set(dStr, (dailyKm.get(dStr) || 0) + dkm);
-        const normMode = normalizeTransportMode(typ);
-        if (normMode) {
-          let dm = dailyModes.get(dStr);
-          if (!dm) {
-            dm = {};
-            dailyModes.set(dStr, dm);
-          }
-          dm[normMode] = (dm[normMode] || 0) + dkm;
-        }
       }
       for (const k of ['start', 'end']) {
         const pt = parseLatLng(a[k]);
@@ -332,25 +311,8 @@ function normalizeTransportMode(rawType) {
       pathKm += haversineKm(track[i], track[i + 1]);
     }
     let segKm = 0;
-    const tripModeTotals = {};
-    for (const d of tdays) {
-      segKm += dailyKm.get(d) || 0;
-      const dm = dailyModes.get(d);
-      if (dm) {
-        for (const [m, km] of Object.entries(dm)) {
-          tripModeTotals[m] = (tripModeTotals[m] || 0) + km;
-        }
-      }
-    }
+    for (const d of tdays) segKm += dailyKm.get(d) || 0;
     if (segKm < 5) segKm = pathKm;
-    let dominantMode = '';
-    let bestModeKm = 0;
-    for (const [m, km] of Object.entries(tripModeTotals)) {
-      if (km > bestModeKm) {
-        bestModeKm = km;
-        dominantMode = m;
-      }
-    }
 
     // Dominant stay cluster (> tripThresholdKm from home)
     const clusters = new Map();
@@ -412,7 +374,6 @@ function normalizeTransportMode(rawType) {
       farLat: +farPt[0].toFixed(2),
       farLon: +farPt[1].toFixed(2),
       city: '',
-      mode: dominantMode,
       secondaryStops,
       track,
     });

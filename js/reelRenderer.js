@@ -234,153 +234,6 @@ const DURATION_PRESETS = {
   90: { intro: 5.0, trips: 66.0, heatmap: 9.5, outro: 9.5 },
 };
 
-const MODE_LABELS = {
-  bike: 'BIKE',
-  car: 'CAR',
-  bus: 'BUS',
-  train: 'TRAIN',
-  flight: 'FLIGHT',
-};
-
-function drawModeIcon(ctx, mode, cx, cy, size, color = '#FFFFFF', angleRad = 0, cutoutColor = '#0c1117') {
-  if (!mode) return;
-  const s = size / 24;
-  ctx.save();
-  ctx.translate(cx, cy);
-  if (angleRad) ctx.rotate(angleRad);
-  ctx.scale(s, s);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (mode === 'flight') {
-    ctx.beginPath();
-    ctx.moveTo(10.5, 0);
-    ctx.quadraticCurveTo(9, -1.6, 4.5, -1.6);
-    ctx.lineTo(1.2, -1.6);
-    ctx.lineTo(-4.2, -9.8);
-    ctx.lineTo(-6.3, -9.8);
-    ctx.lineTo(-2.5, -1.6);
-    ctx.lineTo(-7.2, -1.5);
-    ctx.lineTo(-9.6, -4.6);
-    ctx.lineTo(-11.0, -4.6);
-    ctx.lineTo(-9.4, 0);
-    ctx.lineTo(-11.0, 4.6);
-    ctx.lineTo(-9.6, 4.6);
-    ctx.lineTo(-7.2, 1.5);
-    ctx.lineTo(-2.5, 1.6);
-    ctx.lineTo(-6.3, 9.8);
-    ctx.lineTo(-4.2, 9.8);
-    ctx.lineTo(1.2, 1.6);
-    ctx.lineTo(4.5, 1.6);
-    ctx.quadraticCurveTo(9, 1.6, 10.5, 0);
-    ctx.closePath();
-    ctx.fill();
-  } else if (mode === 'car') {
-    ctx.beginPath();
-    ctx.moveTo(-9.5, 3);
-    ctx.lineTo(-9.5, -0.2);
-    ctx.quadraticCurveTo(-9.2, -1.6, -7.2, -2);
-    ctx.lineTo(-4.4, -6.2);
-    ctx.quadraticCurveTo(-3.4, -7.2, -1.8, -7.2);
-    ctx.lineTo(3.2, -7.2);
-    ctx.quadraticCurveTo(4.8, -7.2, 5.8, -5.8);
-    ctx.lineTo(8.0, -2.0);
-    ctx.quadraticCurveTo(9.8, -1.4, 9.8, 0.4);
-    ctx.lineTo(9.8, 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = cutoutColor;
-    ctx.beginPath();
-    ctx.moveTo(-3.6, -2.1);
-    ctx.lineTo(-1.8, -5.4);
-    ctx.lineTo(3.4, -5.4);
-    ctx.lineTo(5.2, -2.1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-5.4, 3.2, 3.0, 0, Math.PI * 2);
-    ctx.arc(5.4, 3.2, 3.0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(-5.4, 3.2, 2.0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(5.4, 3.2, 2.0, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (mode === 'bus') {
-    roundRectPath(ctx, -9.5, -7.8, 19, 11.4, 2.6);
-    ctx.fill();
-    ctx.fillStyle = cutoutColor;
-    roundRectPath(ctx, -7.6, -5.8, 4.2, 4.0, 0.8);
-    ctx.fill();
-    roundRectPath(ctx, -2.2, -5.8, 4.4, 4.0, 0.8);
-    ctx.fill();
-    roundRectPath(ctx, 3.4, -5.8, 4.2, 4.0, 0.8);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-5.3, 3.8, 3.0, 0, Math.PI * 2);
-    ctx.arc(5.3, 3.8, 3.0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(-5.3, 3.8, 2.0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(5.3, 3.8, 2.0, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (mode === 'train') {
-    roundRectPath(ctx, -7.0, -9.2, 14.0, 14.2, 3.4);
-    ctx.fill();
-    ctx.fillStyle = cutoutColor;
-    roundRectPath(ctx, -4.9, -6.5, 9.8, 5.2, 1.4);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-3.5, 2.2, 1.35, 0, Math.PI * 2);
-    ctx.arc(3.5, 2.2, 1.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(-4.8, 5.5);
-    ctx.lineTo(-7.2, 9.2);
-    ctx.moveTo(4.8, 5.5);
-    ctx.lineTo(7.2, 9.2);
-    ctx.moveTo(-5.8, 7.8);
-    ctx.lineTo(5.8, 7.8);
-    ctx.stroke();
-  } else if (mode === 'bike') {
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.arc(-6.4, 3.8, 3.7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(6.4, 3.8, 3.7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-6.4, 3.8);
-    ctx.lineTo(-1.2, 3.8);
-    ctx.lineTo(3.6, -2.6);
-    ctx.lineTo(-2.8, -2.6);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(6.4, 3.8);
-    ctx.lineTo(3.2, -5.8);
-    ctx.lineTo(5.8, -5.8);
-    ctx.moveTo(-2.8, -2.6);
-    ctx.lineTo(-4.0, -5.0);
-    ctx.moveTo(-5.8, -5.0);
-    ctx.lineTo(-1.8, -5.0);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 export class ReelRenderer {
   constructor(yearData, tileManager, themeId = 'classic', targetDurationSec = 60) {
     this.data = yearData;
@@ -742,20 +595,11 @@ export class ReelRenderer {
     ctx.restore();
   }
 
-  _drawTripHud(ctx, tripNum, total, dateLabel, alpha, customColor = null, mode = '') {
+  _drawTripHud(ctx, tripNum, total, dateLabel, alpha, customColor = null) {
     if (alpha <= 0.01) return;
-    const modeLabel = mode ? MODE_LABELS[mode] || '' : '';
     ctx.save();
     ctx.globalAlpha = alpha;
-    const accent = customColor || this.theme.accent;
-    const x = 64, y = 198, h = 98;
-    const baseW = 312;
-    let badgeW = 0;
-    if (modeLabel) {
-      ctx.font = `700 15px ${FONT_UI}`;
-      badgeW = Math.ceil(ctx.measureText(modeLabel).width + 48 + modeLabel.length * 1.4);
-    }
-    const w = modeLabel ? Math.max(baseW, 250 + badgeW) : baseW;
+    const x = 64, y = 198, w = 312, h = 98;
     roundRectPath(ctx, x, y, w, h, 24);
     ctx.fillStyle = 'rgba(10, 14, 18, 0.72)';
     ctx.fill();
@@ -763,7 +607,7 @@ export class ReelRenderer {
     ctx.strokeStyle = 'rgba(255,255,255,0.26)';
     ctx.stroke();
 
-    ctx.fillStyle = accent;
+    ctx.fillStyle = customColor || this.theme.accent;
     ctx.beginPath();
     ctx.arc(x + 30, y + 32, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -776,22 +620,6 @@ export class ReelRenderer {
     ctx.font = `700 33px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#FFFFFF';
     drawTrackedText(ctx, dateLabel, x + 24, y + 68, 1.5, 'left');
-
-    if (modeLabel) {
-      const bx = x + w - badgeW - 18;
-      const by = y + 48;
-      const bh = 32;
-      roundRectPath(ctx, bx, by, badgeW, bh, 16);
-      ctx.fillStyle = hexToRgba(accent, 0.18);
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = hexToRgba(accent, 0.62);
-      ctx.stroke();
-      drawModeIcon(ctx, mode, bx + 18, by + bh / 2, 18, '#FFFFFF', 0);
-      ctx.font = `700 15px ${FONT_UI}`;
-      ctx.fillStyle = 'rgba(248, 251, 255, 0.96)';
-      drawTrackedText(ctx, modeLabel, bx + 33, by + bh / 2 + 1, 1.4, 'left');
-    }
     ctx.restore();
   }
 
@@ -925,40 +753,7 @@ export class ReelRenderer {
 
       if (drawU < 0.995) {
         const hp = toScreen(head, camBx, camBy, camZ);
-        if (tr.mode && MODE_LABELS[tr.mode]) {
-          // Draw crisp glowing circular badge with vector transport icon!
-          let angle = 0;
-          if (tr.mode === 'flight' && sub.length >= 2) {
-            const pPrev = toScreen(sub[Math.max(0, sub.length - 3)], camBx, camBy, camZ);
-            const dx = hp[0] - pPrev[0];
-            const dy = hp[1] - pPrev[1];
-            if (Math.hypot(dx, dy) > 0.5) angle = Math.atan2(dy, dx);
-          }
-          const badgeColor = tc || this.theme.accent;
-          ctx.save();
-          const pulseR = 38 + 8 * Math.sin(tSec * 8);
-          const g = ctx.createRadialGradient(hp[0], hp[1], 0, hp[0], hp[1], pulseR);
-          g.addColorStop(0, 'rgba(255,255,255,0.52)');
-          g.addColorStop(0.45, hexToRgba(badgeColor, 0.42));
-          g.addColorStop(1, hexToRgba(badgeColor, 0));
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(hp[0], hp[1], pulseR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = 'rgba(10, 14, 18, 0.90)';
-          ctx.beginPath();
-          ctx.arc(hp[0], hp[1], 21, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.lineWidth = 2.6;
-          ctx.strokeStyle = badgeColor;
-          ctx.stroke();
-
-          drawModeIcon(ctx, tr.mode, hp[0], hp[1], 22, '#FFFFFF', angle);
-          ctx.restore();
-        } else {
-          this._drawHeadDot(ctx, hp[0], hp[1], tSec * 8, 1.0, 1.0, tc);
-        }
+        this._drawHeadDot(ctx, hp[0], hp[1], tSec * 8, 1.0, 1.0, tc);
       }
 
       const pinIn = smoothstep((u - 0.24) / 0.16);
@@ -979,7 +774,7 @@ export class ReelRenderer {
       });
 
       const ha = smoothstep(u / 0.10) * (1 - smoothstep((u - 0.93) / 0.07));
-      this._drawTripHud(ctx, tr.id, this.trips.length, tr.dateLabel, ha, tc, tr.mode || '');
+      this._drawTripHud(ctx, tr.id, this.trips.length, tr.dateLabel, ha, tc);
 
       const curKm = lerp(tr.kmBefore, tr.kmAfter, drawU) * this.kmScale;
       const yrFrac = (tSec - this.introEnd) / Math.max(0.1, this.tripsEnd - this.introEnd);
